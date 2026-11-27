@@ -471,6 +471,7 @@ public interface IPanel
     string Id { get; }
     string Title { get; }
     char MenuLetter { get; }            // e.g. 'D' for Files; unique
+    bool ClosesOnOutsideClick => true;  // false: stays open without focus (drop zone); closes with Esc, ×, or its job
     object CreateView();                // a WPF UIElement built from the UI kit
     void OnOpened(object? parameter);
     void OnClosed();
@@ -848,7 +849,7 @@ Never do any of these, even if asked. Explain why and, where it applies, tell th
 | --- | --- | --- |
 | 2026-11-10 | First version | `<fill in>` |
 | 2026-11-17 | Synced with the code and team practice: §9.2 contracts summary (K-06, K-07), `ICoveCommand`, `DisableAsync()`, planning-doc locations, `[KAN-n / card]` commit format | All three (K-06 PR) |
-| 2026-11-27 | §9.1, §9.5, §11.1 and the glossary synced with the design handoff: pill sizes, Peek, progress pill, panel scrolling, Esc, click-through, motion | Pending: all three (PR) |
+| 2026-11-27 | §9.1, §9.5, §11.1 and the glossary synced with the design handoff: pill sizes, Peek, progress pill, panel scrolling, Esc, click-through, motion; §9.2 lists `IPanel.ClosesOnOutsideClick` (C-06) | Pending: all three (PR) |
 
 ---
 
