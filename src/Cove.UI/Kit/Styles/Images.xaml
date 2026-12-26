@@ -47,6 +47,7 @@
   <Style x:Key="CoverImageStyle" TargetType="kit:RoundedImage" BasedOn="{StaticResource {x:Type kit:RoundedImage}}">
     <Setter Property="Width" Value="{StaticResource CoverImageSize}" />
     <Setter Property="Height" Value="{StaticResource CoverImageSize}" />
+    <Setter Property="Margin" Value="{StaticResource CoverImageMargin}" />
     <Setter Property="FontSize" Value="{StaticResource CoverPlaceholderSize}" />
     <Setter Property="PlaceholderGlyph" Value="{x:Static kit:Glyphs.MusicNote}" />
   </Style>

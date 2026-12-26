@@ -19,12 +19,21 @@ public interface IPillView
 
     /// <summary>
     /// The pill lost focus to another window (a click elsewhere, Alt+Tab) while in a state that
-    /// takes focus. That window has focus now.
+    /// takes focus. Windows may still be switching, so don't ask which window has focus yet.
     /// </summary>
     event EventHandler? ClickedOutside;
 
+    /// <summary>
+    /// The user clicked the pill while another window had focus. That window still has it; in a
+    /// state that takes focus, the pill gets it next.
+    /// </summary>
+    event EventHandler? ClickedWhileUnfocused;
+
     /// <summary>The user clicked the button on the alert that's showing.</summary>
     event EventHandler<CoveAction>? AlertActionClicked;
+
+    /// <summary>Whether the pill has keyboard focus right now.</summary>
+    bool HasFocus { get; }
 
     /// <summary>The window that has keyboard focus right now, or 0 if none.</summary>
     nint GetForegroundWindow();
@@ -45,6 +54,9 @@ public interface IPillView
     /// <summary>Hides the pill.</summary>
     void Hide();
 
-    /// <summary>Gives keyboard focus back to <paramref name="window"/>, if it still exists.</summary>
+    /// <summary>
+    /// Gives keyboard focus back to <paramref name="window"/>. Does nothing if it has closed, or
+    /// closed to the tray.
+    /// </summary>
     void ReturnFocus(nint window);
 }

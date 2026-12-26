@@ -111,8 +111,18 @@
   <GridLength x:Key="ListRowTitleWidth">92</GridLength>
   <Thickness x:Key="FileRowDetailsMargin">0,0,10,0</Thickness>
 
+  <!-- Gaps between things in a panel, so views never need a number of their own. -->
+  <Thickness x:Key="GapLeft">8,0,0,0</Thickness>
+  <Thickness x:Key="GapTop">0,8,0,0</Thickness>
+  <Thickness x:Key="GapRight">0,0,8,0</Thickness>
+  <Thickness x:Key="GapBottom">0,0,0,8</Thickness>
+  <!-- The line between groups of rows (html/09). -->
+  <sys:Double x:Key="DividerHeight">1</sys:Double>
+  <Thickness x:Key="DividerMargin">0,4</Thickness>
+
   <!-- Images: Now Playing's cover, and an app's icon in a row (html/09). -->
   <sys:Double x:Key="CoverImageSize">72</sys:Double>
+  <Thickness x:Key="CoverImageMargin">0,0,12,0</Thickness>
   <sys:Double x:Key="CoverPlaceholderSize">24</sys:Double>
   <sys:Double x:Key="AppIconSize">20</sys:Double>
   <sys:Double x:Key="AppIconPlaceholderSize">12</sys:Double>

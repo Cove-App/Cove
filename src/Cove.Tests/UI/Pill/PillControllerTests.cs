@@ -10,10 +10,11 @@ namespace Cove.Tests.UI.Pill;
 public sealed class PillControllerTests : IDisposable
 {
     // Stand-in window handles: the app the user was typing in, the pill once it has focus, and
-    // another app the user clicks into while a panel is open.
+    // other apps the user moves to while a panel is open.
     private const nint WordWindow = 1001;
     private const nint PillHandle = 2002;
     private const nint ExplorerWindow = 3003;
+    private const nint ChromeWindow = 4004;
 
     private readonly FakePillView _view = new();
     private readonly CapturingSink _logSink = new();
@@ -124,15 +125,47 @@ public sealed class PillControllerTests : IDisposable
     }
 
     [Fact]
-    public void PanelThatWaitsForInput_ClosedAfterUsingAnotherApp_GivesFocusToThatApp()
+    public void PanelThatWaitsForInput_ClosedFromAnotherApp_LeavesFocusThere()
     {
+        // E.g. its shortcut pressed again while typing in Explorer.
         var pill = NewController(new FakePanel("files") { ClosesOnOutsideClick = false });
         pill.OpenPanel("files");
         _view.ClickOutside(ExplorerWindow);
+        _view.Calls.Clear();
 
-        _view.PressEscape();
+        pill.ClosePanel();
 
         Assert.Equal(PillState.Hidden, pill.State);
+        Assert.Equal(new[] { "hide" }, _view.Calls);
+    }
+
+    [Fact]
+    public void PanelThatWaitsForInput_ClickedAgain_GivesFocusToTheLastAppUsed()
+    {
+        // The pill only hears about the first switch, so it has to look again when it's clicked.
+        var pill = NewController(new FakePanel("files") { ClosesOnOutsideClick = false });
+        pill.OpenPanel("files");
+        _view.ClickOutside(ExplorerWindow);
+        _view.SwitchBetweenOtherApps(ChromeWindow);
+
+        _view.ClickPill();
+        _view.ClickClose();
+
+        Assert.Equal(PillState.Hidden, pill.State);
+        Assert.Equal($"focus {ChromeWindow}", _view.Calls[^1]);
+    }
+
+    [Fact]
+    public void OpeningASecondPanel_FromAnotherApp_GivesFocusBackToThatApp()
+    {
+        var pill = NewController(
+            new FakePanel("files", 'D') { ClosesOnOutsideClick = false }, new FakePanel("timer", 'T'));
+        pill.OpenPanel("files");
+        _view.ClickOutside(ExplorerWindow);
+
+        pill.OpenPanel("timer");
+        pill.ClosePanel();
+
         Assert.Equal($"focus {ExplorerWindow}", _view.Calls[^1]);
     }
 
@@ -348,6 +381,18 @@ public sealed class PillControllerTests : IDisposable
     }
 
     [Fact]
+    public void ClickOnAnAlert_DoesNotLookForAWindowToReturnTo()
+    {
+        var pill = NewController();
+        pill.ShowAlert(Alert("IMG_2041.heic downloaded"));
+        _view.Calls.Clear();
+
+        _view.ClickPill();
+
+        Assert.Empty(_view.Calls);
+    }
+
+    [Fact]
     public void ClickOutside_WhileAnAlertShows_IsIgnored()
     {
         var pill = NewController();
@@ -406,6 +451,8 @@ public sealed class PillControllerTests : IDisposable
 
         public event EventHandler? ClickedOutside;
 
+        public event EventHandler? ClickedWhileUnfocused;
+
         public event EventHandler<CoveAction>? AlertActionClicked;
 
         public List<string> Calls { get; } = new();
@@ -413,6 +460,8 @@ public sealed class PillControllerTests : IDisposable
         public bool AcceptsViews { get; set; } = true;
 
         public object? ShownView { get; private set; }
+
+        public bool HasFocus => _foreground == PillHandle;
 
         public nint GetForegroundWindow()
         {
@@ -454,6 +503,16 @@ public sealed class PillControllerTests : IDisposable
         {
             _foreground = window;
             ClickedOutside?.Invoke(this, EventArgs.Empty);
+        }
+
+        // The pill isn't involved, so it hears nothing.
+        public void SwitchBetweenOtherApps(nint window) => _foreground = window;
+
+        // Like Windows, the pill hears about the click before it takes focus.
+        public void ClickPill()
+        {
+            ClickedWhileUnfocused?.Invoke(this, EventArgs.Empty);
+            _foreground = PillHandle;
         }
     }
 

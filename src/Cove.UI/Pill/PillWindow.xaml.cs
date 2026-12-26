@@ -115,6 +115,12 @@ public sealed partial class PillWindow : Window, IPillView
     public event EventHandler<CoveAction>? AlertActionClicked;
 
     /// <inheritdoc />
+    public event EventHandler? ClickedWhileUnfocused;
+
+    /// <inheritdoc />
+    public bool HasFocus => _handle != 0 && GetForegroundWindow() == _handle;
+
+    /// <inheritdoc />
     public nint GetForegroundWindow() => (nint)PInvoke.GetForegroundWindow();
 
     /// <inheritdoc />
@@ -182,7 +188,11 @@ public sealed partial class PillWindow : Window, IPillView
     public void ReturnFocus(nint window)
     {
         // That window may have closed meanwhile, and focus never "returns" to the pill itself.
-        if (window == 0 || window == _handle || !PInvoke.IsWindow((HWND)window))
+        // An app that closes to the tray only hides its window, so check that it's visible too.
+        if (window == 0
+            || window == _handle
+            || !PInvoke.IsWindow((HWND)window)
+            || !PInvoke.IsWindowVisible((HWND)window))
         {
             return;
         }
@@ -449,6 +459,12 @@ public sealed partial class PillWindow : Window, IPillView
         if (message == (int)PInvoke.WM_DISPLAYCHANGE)
         {
             Dispatcher.InvokeAsync(PlaceAtTopCenter);
+        }
+        else if (message == (int)PInvoke.WM_MOUSEACTIVATE && !HasFocus)
+        {
+            // Windows sends this on a click in an inactive window, before activating it, so the
+            // app the user is coming from still has focus (see WM_MOUSEACTIVATE in Microsoft's docs).
+            ClickedWhileUnfocused?.Invoke(this, EventArgs.Empty);
         }
 
         return IntPtr.Zero;
