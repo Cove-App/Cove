@@ -1,8 +1,9 @@
 namespace Cove.UI.Kit;
 
 /// <summary>
-/// Named icons for panels, used in XAML as <c>{x:Static kit:Glyphs.Pause}</c>. Every one is in both
-/// Segoe Fluent Icons (Windows 11) and Segoe MDL2 Assets (Windows 10), so nothing shows as a box.
+/// Named icons for panels, used in XAML as <c>{x:Static kit:Glyphs.Pause}</c>. Every one is in Segoe
+/// MDL2 Assets on Windows 10 (checked on 22H2). Windows 11 has that font too, and WPF falls back to
+/// it for any icon Segoe Fluent Icons lacks, so nothing shows as a box.
 /// </summary>
 public static class Glyphs
 {
@@ -14,11 +15,22 @@ public static class Glyphs
     public const string History = "\uE81C";
     public const string Link = "\uE71B";
     public const string Microphone = "\uE720";
+    public const string MusicNote = "\uEC4F";
     public const string Mute = "\uE74F";
-    public const string Next = "\uE893";
-    public const string Pause = "\uE769";
-    public const string Play = "\uE768";
-    public const string Previous = "\uE892";
-    public const string Stop = "\uE71A";
+    public const string Stop = "\uE71A"; // an outline: Windows 10 has no solid one
     public const string Volume = "\uE767";
+
+    // The solid versions, as in the design.
+    public const string Next = "\uF8AD";
+    public const string Pause = "\uF8AE";
+    public const string Play = "\uF5B0";
+    public const string Previous = "\uF8AC";
+
+    // File types; FileTypeGlyphs picks one from a file's name.
+    public const string AudioFile = "\uE8D6";
+    public const string Document = "\uE8A5";
+    public const string OtherFile = "\uE7C3";
+    public const string Pdf = "\uEA90";
+    public const string Picture = "\uEB9F";
+    public const string VideoFile = "\uE714";
 }

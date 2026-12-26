@@ -11,6 +11,9 @@
     <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Text.xaml" />
     <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Buttons.xaml" />
     <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Panel.xaml" />
+    <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Inputs.xaml" />
+    <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Images.xaml" />
+    <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Rows.xaml" />
     <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Pill.xaml" />
   </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

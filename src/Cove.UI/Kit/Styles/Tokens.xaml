@@ -98,4 +98,44 @@
   <Thickness x:Key="PanelTabBarMargin">0,0,0,6</Thickness>
   <sys:Double x:Key="PanelTabBarRadius">1.5</sys:Double>
 
+  <!-- Rows (html/desktop-07 and html/09): 36 px for files and devices, 40 for the Mixer, 44 for a
+       row with a second line. Set one as the row's MinHeight. -->
+  <sys:Double x:Key="ListRowHeight">36</sys:Double>
+  <sys:Double x:Key="ListRowHeightMedium">40</sys:Double>
+  <sys:Double x:Key="ListRowHeightLarge">44</sys:Double>
+  <Thickness x:Key="ListRowPadding">4,0,2,0</Thickness>
+  <Thickness x:Key="ListRowIconMargin">0,0,10,0</Thickness>
+  <Thickness x:Key="ListRowContentMargin">10,0,0,0</Thickness>
+  <sys:Double x:Key="ListRowIconSize">16</sys:Double>
+  <!-- The title's width when the content fills the row, as in the Mixer. -->
+  <GridLength x:Key="ListRowTitleWidth">92</GridLength>
+  <Thickness x:Key="FileRowDetailsMargin">0,0,10,0</Thickness>
+
+  <!-- Images: Now Playing's cover, and an app's icon in a row (html/09). -->
+  <sys:Double x:Key="CoverImageSize">72</sys:Double>
+  <sys:Double x:Key="CoverPlaceholderSize">24</sys:Double>
+  <sys:Double x:Key="AppIconSize">20</sys:Double>
+  <sys:Double x:Key="AppIconPlaceholderSize">12</sys:Double>
+
+  <!-- Slider (html/09): a 4 px rail and an 18 px thumb. Its dot grows on hover, as in Windows 11. -->
+  <sys:Double x:Key="SliderHeight">20</sys:Double>
+  <sys:Double x:Key="SliderRailHeight">4</sys:Double>
+  <CornerRadius x:Key="SliderRailRadius">2</CornerRadius>
+  <CornerRadius x:Key="SliderFillRadius">2,0,0,2</CornerRadius>
+  <sys:Double x:Key="SliderThumbSize">18</sys:Double>
+  <CornerRadius x:Key="SliderThumbRadius">9</CornerRadius>
+  <sys:Double x:Key="SliderDotSize">10</sys:Double>
+  <sys:Double x:Key="SliderDotHoverSize">12</sys:Double>
+
+  <!-- Progress bar (SPEC.md §9): a 1 px rail with a 3 px accent bar. The moving part, for progress
+       that can't be measured, is Cove's choice; the design doesn't show one. -->
+  <sys:Double x:Key="ProgressBarHeight">3</sys:Double>
+  <sys:Double x:Key="ProgressBarRailHeight">1</sys:Double>
+  <CornerRadius x:Key="ProgressBarRadius">1.5</CornerRadius>
+  <sys:Double x:Key="ProgressBarMovingWidth">80</sys:Double>
+
+  <!-- Text field (html/10). -->
+  <sys:Double x:Key="TextFieldHeight">32</sys:Double>
+  <Thickness x:Key="TextFieldPadding">10,0</Thickness>
+
 </ResourceDictionary>
