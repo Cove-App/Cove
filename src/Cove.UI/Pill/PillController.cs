@@ -49,6 +49,7 @@ public sealed class PillController : IPanelHost, IAlertDisplay
 
         // Esc only reaches the pill when the panel didn't use it to step back.
         _view.EscapePressed += (_, _) => ClosePanel();
+        _view.CloseRequested += (_, _) => ClosePanel();
         _view.ClickedOutside += (_, _) => OnClickedOutside();
         _view.AlertActionClicked += OnAlertActionClicked;
     }

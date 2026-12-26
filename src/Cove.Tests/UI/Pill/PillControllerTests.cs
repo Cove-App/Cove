@@ -79,6 +79,21 @@ public sealed class PillControllerTests : IDisposable
     }
 
     [Fact]
+    public void CloseButton_ClosesThePanel_AndGivesFocusBack()
+    {
+        var files = new FakePanel("files");
+        var pill = NewController(files);
+        pill.OpenPanel("files");
+        _view.Calls.Clear();
+
+        _view.ClickClose();
+
+        Assert.Equal(PillState.Hidden, pill.State);
+        Assert.Equal(new[] { "hide", $"focus {WordWindow}" }, _view.Calls);
+        Assert.Contains("closed", files.Calls);
+    }
+
+    [Fact]
     public void ClickOutside_ClosesThePanel_WithoutMovingFocus()
     {
         var files = new FakePanel("files");
@@ -387,6 +402,8 @@ public sealed class PillControllerTests : IDisposable
 
         public event EventHandler? EscapePressed;
 
+        public event EventHandler? CloseRequested;
+
         public event EventHandler? ClickedOutside;
 
         public event EventHandler<CoveAction>? AlertActionClicked;
@@ -425,6 +442,8 @@ public sealed class PillControllerTests : IDisposable
             Calls.Add($"focus {window}");
             _foreground = window;
         }
+
+        public void ClickClose() => CloseRequested?.Invoke(this, EventArgs.Empty);
 
         public void PressEscape() => EscapePressed?.Invoke(this, EventArgs.Empty);
 

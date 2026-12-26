@@ -91,6 +91,9 @@ public sealed partial class PillWindow : Window, IPillView
         // Create the native window now, while hidden, so its styles are set before it's ever shown.
         new WindowInteropHelper(this).EnsureHandle();
 
+        CommandBindings.Add(new CommandBinding(
+            PanelCommands.Close, (_, _) => CloseRequested?.Invoke(this, EventArgs.Empty)));
+
         UpdateShadow(ApplicationThemeManager.GetAppTheme());
         ApplicationThemeManager.Changed += OnThemeChanged;
 
@@ -101,6 +104,9 @@ public sealed partial class PillWindow : Window, IPillView
 
     /// <inheritdoc />
     public event EventHandler? EscapePressed;
+
+    /// <inheritdoc />
+    public event EventHandler? CloseRequested;
 
     /// <inheritdoc />
     public event EventHandler? ClickedOutside;

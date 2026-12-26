@@ -14,6 +14,9 @@ public interface IPillView
     /// </summary>
     event EventHandler? EscapePressed;
 
+    /// <summary>The panel asked to close, from its close button (<see cref="Kit.PanelCommands.Close"/>).</summary>
+    event EventHandler? CloseRequested;
+
     /// <summary>
     /// The pill lost focus to another window (a click elsewhere, Alt+Tab) while in a state that
     /// takes focus. That window has focus now.

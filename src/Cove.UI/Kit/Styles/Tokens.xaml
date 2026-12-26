@@ -73,4 +73,29 @@
   <sys:Double x:Key="IconButtonSmallSize">28</sys:Double>
   <sys:Double x:Key="IconButtonSmallGlyphSize">12</sys:Double>
 
+  <!-- A panel's width inside the surface's padding and edge: 320, 360 and 400 px on screen. -->
+  <sys:Double x:Key="PanelWidthSmall">294</sys:Double>
+  <sys:Double x:Key="PanelWidthMedium">334</sys:Double>
+  <sys:Double x:Key="PanelWidthLarge">374</sys:Double>
+
+  <!-- The panel template (html/desktop-07). The header's buttons reach 6 px into the panel's
+       padding, so their icons line up with the content below. -->
+  <sys:Double x:Key="PanelHeaderHeight">40</sys:Double>
+  <Thickness x:Key="PanelBackButtonMargin">-6,0,4,0</Thickness>
+  <Thickness x:Key="PanelCloseButtonMargin">8,0,-6,0</Thickness>
+  <!-- WPF-UI draws its scroll bar over the content; this moves it into the panel's right padding. -->
+  <Thickness x:Key="PanelContentMargin">0,0,-12,0</Thickness>
+  <Thickness x:Key="PanelContentPadding">0,0,12,0</Thickness>
+  <Thickness x:Key="PanelFooterMargin">0,8,0,0</Thickness>
+  <Thickness x:Key="PanelFooterPadding">0,10,0,0</Thickness>
+  <Thickness x:Key="PanelFooterDivider">0,1,0,0</Thickness>
+  <Thickness x:Key="PanelMainButtonMargin">8,0,0,0</Thickness>
+
+  <!-- Tabs in a panel's header (html/09): 16 px apart, a 16 x 3 accent bar under the selected one. -->
+  <Thickness x:Key="PanelTabMargin">0,0,16,0</Thickness>
+  <sys:Double x:Key="PanelTabBarWidth">16</sys:Double>
+  <sys:Double x:Key="PanelTabBarHeight">3</sys:Double>
+  <Thickness x:Key="PanelTabBarMargin">0,0,0,6</Thickness>
+  <sys:Double x:Key="PanelTabBarRadius">1.5</sys:Double>
+
 </ResourceDictionary>

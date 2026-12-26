@@ -1,4 +1,4 @@
-using System.Windows;
+using Cove.Tests.TestSupport;
 
 namespace Cove.Tests.UI.Kit;
 
@@ -16,7 +16,7 @@ public sealed class KitStylesTests
         var loaded = 0;
         var failures = new List<string>();
 
-        RunOnStaThread(() =>
+        StaThread.Run(() =>
         {
             // Only one Application can exist per process, so this is the only test that makes one.
             // Its message loop never runs, so Cove itself doesn't start.
@@ -44,27 +44,5 @@ public sealed class KitStylesTests
 
         Assert.Empty(failures);
         Assert.NotEqual(0, loaded);
-    }
-
-    // WPF elements can only be created on an STA thread, and xUnit runs tests on MTA threads.
-    private static void RunOnStaThread(Action action)
-    {
-        Exception? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                action();
-            }
-            catch (Exception ex)
-            {
-                failure = ex;
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        thread.Join();
-
-        Assert.Null(failure);
     }
 }
