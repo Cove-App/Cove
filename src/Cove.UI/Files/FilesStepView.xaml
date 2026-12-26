@@ -1,8 +1,4 @@
-<!--
-  The Files panel's last step: the files, the action's options and the main button (SPEC.md §9).
-  The tab indexes make Tab go through them in that order, then the header. Without them it follows
-  PanelFrame's template, which has the main button before the options and the files last.
--->
+<!-- The Files panel's last step: the files, the action's options and the main button (SPEC.md §9). -->
 <UserControl x:Class="Cove.UI.Files.FilesStepView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -14,7 +10,7 @@
   <kit:PanelFrame Title="{Binding Title}" Width="{StaticResource PanelWidthLarge}" BackCommand="{Binding BackCommand}">
 
     <kit:PanelFrame.FooterOptions>
-      <Grid KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2">
+      <Grid>
         <!-- Convert: a row of formats for each kind of file, with the labels lined up. -->
         <ItemsControl x:Name="FormatRows"
                       ItemsSource="{Binding Convert.Groups}"
@@ -97,13 +93,12 @@
       <!-- IsDefault: Enter presses it from anywhere in the panel, except on another button. -->
       <ui:Button x:Name="MainButton"
                  Style="{StaticResource MainButtonStyle}"
-                 TabIndex="3"
                  IsDefault="True"
                  Content="{Binding ActionName}"
                  Command="{Binding RunCommand}" />
     </kit:PanelFrame.MainButton>
 
-    <StackPanel KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
+    <StackPanel>
       <ListBox x:Name="FileList"
                Style="{StaticResource RowListStyle}"
                ItemsSource="{Binding Files}"
