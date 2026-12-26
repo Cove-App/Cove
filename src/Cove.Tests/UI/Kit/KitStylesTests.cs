@@ -1,15 +1,19 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
+using Cove.Core.Contracts;
 using Cove.Tests.TestSupport;
+using Cove.UI.Files;
 using Cove.UI.Kit;
 using Cove.UI.Kit.Gallery;
 
 namespace Cove.Tests.UI.Kit;
 
 /// <summary>
-/// Loads the real App.xaml, then every style in the kit and every page of the kit panel. A style with
-/// a missing resource still compiles; it only fails when something first uses it, which would crash a
-/// panel as it opens.
+/// Loads the real App.xaml, then every style in the kit, every page of the kit panel and every step
+/// of the Files panel. A style with a missing resource still compiles; it only fails when something
+/// first uses it, which would crash a panel as it opens.
 /// </summary>
 public sealed class KitStylesTests
 {
@@ -18,7 +22,7 @@ public sealed class KitStylesTests
     // The most a panel can get (CoveTheme's PanelMaxWidth and PanelMaxHeight).
     private static readonly Size PanelSpace = new(400, 420);
 
-    // Only one Application can exist per process, so both tests share one run.
+    // Only one Application can exist per process, so these tests share one run.
     private static readonly Lazy<Results> Loaded = new(LoadEverything);
 
     [Fact]
@@ -34,6 +38,22 @@ public sealed class KitStylesTests
         Assert.Equal(new[] { "Controls: UI kit", "NowPlaying: ", "Convert: Convert 3 files" }, Loaded.Value.Pages);
     }
 
+    [Fact]
+    public void EveryStepOfTheFilesPanel_Shows()
+    {
+        Assert.Equal(
+            new[]
+            {
+                "strip, closes on a click outside: no panel, 0 rows of choices",
+                "panel, stays on a click outside: Convert, 0 rows of choices",
+                "panel, stays on a click outside: Convert 2 files, 2 rows of choices",
+                "panel, stays on a click outside: Compress 2 files, 1 rows of choices",
+                "panel, stays on a click outside: Upload 2 files, 0 rows of choices",
+                "panel, stays on a click outside: Copy text from 2 files, 0 rows of choices",
+            },
+            Loaded.Value.FilesSteps);
+    }
+
     private static Results LoadEverything()
     {
         var results = new Results();
@@ -45,6 +65,7 @@ public sealed class KitStylesTests
 
             LoadResources(app, results);
             ShowPages(results);
+            ShowFilesSteps(results);
         });
         return results;
     }
@@ -78,25 +99,75 @@ public sealed class KitStylesTests
         foreach (var page in Enum.GetValues<KitPage>())
         {
             viewModel.ShowPageCommand.Execute(page);
-            view.Measure(PanelSpace);
-            view.Arrange(new Rect(PanelSpace));
-            view.UpdateLayout();
-            results.Pages.Add($"{page}: {FindFrame(view)?.Title ?? "no panel"}");
+            LayOut(view);
+            results.Pages.Add($"{page}: {TitleOf(view)}");
         }
     }
 
-    private static PanelFrame? FindFrame(DependencyObject parent)
+    private static void ShowFilesSteps(Results results)
+    {
+        // File sizes come back on this thread's message loop, which never runs, so they stay unread.
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        var panel = new FilesPanel(_ => { }, _ => null);
+        var view = (FrameworkElement)panel.CreateView();
+        var viewModel = (FilesPanelViewModel)view.DataContext;
+        Show();
+
+        viewModel.ChooseActionCommand.Execute(JobKind.Convert);
+        Show();
+
+        panel.OnOpened(new[] { @"C:\Photos\IMG_2041.heic", @"C:\Videos\clip.mp4" });
+        foreach (var action in Enum.GetValues<JobKind>())
+        {
+            viewModel.ChooseActionCommand.Execute(action);
+            Show();
+        }
+
+        void Show()
+        {
+            LayOut(view);
+            var shape = PanelShape.GetIsStrip(view) ? "strip" : "panel";
+            var choices = Descendants(view).OfType<ListBox>().Count(list => list.Style == view.FindResource("ChoiceListStyle") && IsShown(list));
+            var outside = panel.ClosesOnOutsideClick ? "closes" : "stays";
+            results.FilesSteps.Add($"{shape}, {outside} on a click outside: {TitleOf(view)}, {choices} rows of choices");
+        }
+    }
+
+    private static void LayOut(FrameworkElement view)
+    {
+        view.Measure(PanelSpace);
+        view.Arrange(new Rect(PanelSpace));
+        view.UpdateLayout();
+    }
+
+    private static string TitleOf(DependencyObject view) =>
+        Descendants(view).OfType<PanelFrame>().FirstOrDefault()?.Title ?? "no panel";
+
+    // IsVisible is only true inside a window, so look for a collapsed parent instead.
+    private static bool IsShown(DependencyObject? element)
+    {
+        for (; element is not null; element = VisualTreeHelper.GetParent(element))
+        {
+            if (element is UIElement { Visibility: not Visibility.Visible })
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
         {
             var child = VisualTreeHelper.GetChild(parent, i);
-            if ((child as PanelFrame ?? FindFrame(child)) is { } frame)
+            yield return child;
+            foreach (var descendant in Descendants(child))
             {
-                return frame;
+                yield return descendant;
             }
         }
-
-        return null;
     }
 
     private sealed class Results
@@ -106,5 +177,7 @@ public sealed class KitStylesTests
         public List<string> Failures { get; } = new();
 
         public List<string> Pages { get; } = new();
+
+        public List<string> FilesSteps { get; } = new();
     }
 }

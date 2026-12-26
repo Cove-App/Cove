@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -141,6 +142,10 @@ public sealed partial class PillWindow : Window, IPillView
 
         try
         {
+            // The surface takes its shape from the view, and follows it when the panel changes step.
+            Surface.SetBinding(
+                PanelShape.IsStripProperty,
+                new Binding { Source = content, Path = new PropertyPath(PanelShape.IsStripProperty) });
             ShowState(PillState.Panel, content, _panelSurfaceStyle);
         }
         catch (InvalidOperationException ex)
@@ -179,6 +184,7 @@ public sealed partial class PillWindow : Window, IPillView
             base.Hide();
             StopResize();
             Surface.Child = null; // lets a closed panel's view go
+            BindingOperations.ClearBinding(Surface, PanelShape.IsStripProperty);
         };
         Slide.BeginAnimation(TranslateTransform.YProperty, slide);
         Shell.BeginAnimation(OpacityProperty, AnimateTo(0, ShrinkDuration, Accelerate()));

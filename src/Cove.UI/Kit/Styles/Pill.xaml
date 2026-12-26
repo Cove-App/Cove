@@ -34,6 +34,15 @@
     <Setter Property="MaxHeight" Value="{StaticResource PanelMaxHeight}" />
     <Setter Property="Padding" Value="{StaticResource PanelPadding}" />
     <Setter Property="MaxCornerRadius" Value="{StaticResource PanelCornerRadius}" />
+    <Style.Triggers>
+      <!-- A strip of key-tip tiles, such as the Files actions. PillWindow copies this from the panel's view. -->
+      <Trigger Property="kit:PanelShape.IsStrip" Value="True">
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="Height" Value="{StaticResource MenuHeight}" />
+        <Setter Property="Padding" Value="{StaticResource StripPadding}" />
+        <Setter Property="MaxCornerRadius" Value="{StaticResource StripCornerRadius}" />
+      </Trigger>
+    </Style.Triggers>
   </Style>
 
   <!-- Main text inside the pill. -->

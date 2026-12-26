@@ -1,0 +1,73 @@
+<!-- The area files are dropped on: dashed at rest, accent-coloured while files are over it (SPEC.md §9). -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:kit="clr-namespace:Cove.UI.Kit">
+
+  <ResourceDictionary.MergedDictionaries>
+    <!-- Loaded here too, so this file finds the sizes whatever order the files load in. -->
+    <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Tokens.xaml" />
+  </ResourceDictionary.MergedDictionaries>
+
+  <Style TargetType="kit:DropZone">
+    <Setter Property="MinHeight" Value="{StaticResource DropZoneHeight}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="kit:DropZone">
+          <Grid>
+            <Rectangle x:Name="RestFill"
+                       RadiusX="{StaticResource DropZoneCornerRadius}"
+                       RadiusY="{StaticResource DropZoneCornerRadius}"
+                       Fill="{DynamicResource SubtleFillColorSecondaryBrush}" />
+            <Rectangle x:Name="DragFill"
+                       Visibility="Hidden"
+                       RadiusX="{StaticResource DropZoneCornerRadius}"
+                       RadiusY="{StaticResource DropZoneCornerRadius}"
+                       Fill="{DynamicResource AccentFillColorDefaultBrush}"
+                       Opacity="{StaticResource DropZoneDragOpacity}" />
+            <!-- Rectangles, because a WPF Border can't have a dashed edge. -->
+            <Rectangle x:Name="RestEdge"
+                       RadiusX="{StaticResource DropZoneCornerRadius}"
+                       RadiusY="{StaticResource DropZoneCornerRadius}"
+                       Stroke="{DynamicResource ControlStrongStrokeColorDefaultBrush}"
+                       StrokeThickness="{StaticResource DropZoneEdge}"
+                       StrokeDashArray="{StaticResource DropZoneDashes}" />
+            <Rectangle x:Name="DragEdge"
+                       Visibility="Hidden"
+                       RadiusX="{StaticResource DropZoneCornerRadius}"
+                       RadiusY="{StaticResource DropZoneCornerRadius}"
+                       Stroke="{DynamicResource AccentFillColorDefaultBrush}"
+                       StrokeThickness="{StaticResource DropZoneDragEdge}" />
+
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+              <kit:DecorativeGlyph x:Name="DropGlyph"
+                                   Text="{x:Static kit:Glyphs.Download}"
+                                   FontFamily="{StaticResource PillIconFontFamily}"
+                                   FontSize="{StaticResource DropZoneGlyphSize}"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   HorizontalAlignment="Center" />
+              <TextBlock Text="{TemplateBinding Message}"
+                         FontSize="{StaticResource TitleFontSize}"
+                         Foreground="{TemplateBinding Foreground}"
+                         Margin="{StaticResource DropZoneMessageMargin}"
+                         HorizontalAlignment="Center" />
+              <ContentPresenter x:Name="Links" HorizontalAlignment="Center" />
+            </StackPanel>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsDragOver" Value="True">
+              <Setter TargetName="RestFill" Property="Visibility" Value="Hidden" />
+              <Setter TargetName="RestEdge" Property="Visibility" Value="Hidden" />
+              <Setter TargetName="DragFill" Property="Visibility" Value="Visible" />
+              <Setter TargetName="DragEdge" Property="Visibility" Value="Visible" />
+              <Setter TargetName="Links" Property="Visibility" Value="Collapsed" />
+              <Setter TargetName="DropGlyph" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+              <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+</ResourceDictionary>

@@ -14,7 +14,9 @@ using Serilog;
 using Wpf.Ui.Appearance;
 #if DEBUG
 using System.Windows.Input;
+using Cove.App.Fakes;
 using Cove.UI.DevTools;
+using Cove.UI.Files;
 using Cove.UI.Kit.Gallery;
 #endif
 
@@ -44,6 +46,7 @@ public partial class App : Application
     private bool _quitting;
 #if DEBUG
     private DebugHotKey? _kitPanelShortcut;
+    private DebugHotKey? _filesPanelShortcut;
 #endif
 
     protected override void OnStartup(StartupEventArgs e)
@@ -96,7 +99,9 @@ public partial class App : Application
 #if DEBUG
         AddTestAlertsMenuItem();
         _kitPanelShortcut = new DebugHotKey(
-            ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, Key.P, ToggleKitPanel);
+            ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, Key.P, () => TogglePanel(KitPanel.PanelId));
+        _filesPanelShortcut = new DebugHotKey(
+            ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, Key.D, () => TogglePanel(FilesPanel.PanelId, SampleFiles.All));
 #endif
 
         // The guard raises this on a thread-pool thread, so hop to the UI thread before doing anything.
@@ -117,6 +122,7 @@ public partial class App : Application
 
 #if DEBUG
         _kitPanelShortcut?.Dispose();
+        _filesPanelShortcut?.Dispose();
 #endif
 
         // Stop alerts first, then close an open panel, so its module hears OnClosed.
@@ -198,10 +204,11 @@ public partial class App : Application
     }
 
     // TODO(C-12): add the panels of switched-on modules, following them as modules turn on and off.
+    // TODO(C-10): the Files panel in every build, once it runs real jobs.
     private IPanel[] CreatePanels()
     {
 #if DEBUG
-        return [new KitPanel()];
+        return [new FilesPanel(DescribeJobs, SampleFiles.ReadSize), new KitPanel()];
 #else
         return [];
 #endif
@@ -223,7 +230,7 @@ public partial class App : Application
     }
 
     // C-07's done-when: three alerts in a row, and a button that runs its action. Convert opens
-    // the kit panel, as a real download alert would open the Files panel.
+    // the Files panel with that file, as a real download alert will.
     private void PublishTestAlerts()
     {
         if (_bus is null)
@@ -233,7 +240,7 @@ public partial class App : Application
 
         var convert = new CoveAction("Convert", () =>
         {
-            _pillController?.OpenPanel(KitPanel.PanelId);
+            _pillController?.OpenPanel(FilesPanel.PanelId, new[] { SampleFiles.Photo });
             return Task.CompletedTask;
         });
         _bus.Publish(new CoveEvent(CoveEventTypes.FileArrived, TestSource, AlertPriority.DownloadFinished, "IMG_2041.heic downloaded")
@@ -244,8 +251,25 @@ public partial class App : Application
         _bus.Publish(new CoveEvent(CoveEventTypes.MicStateChanged, TestSource, AlertPriority.MicInUse, "Mic on · Discord"));
     }
 
-    // Ctrl+Alt+Shift+P: opens the UI kit's panel for teammates to copy from, or closes it if it's open.
-    private void ToggleKitPanel()
+    // What the Files panel would do, as an alert: "Would convert 2 to jpg, 1 to webm". TODO(C-10): run it.
+    private void DescribeJobs(IReadOnlyList<Job> jobs)
+    {
+        _pillController?.ClosePanel();
+
+        var parts = jobs.Select(job =>
+        {
+            var count = job.InputFiles.Count;
+            return job.Options.TryGetValue(FilesPanelViewModel.FormatOption, out var format) ? $"{count} to {format}"
+                : job.Options.TryGetValue(FilesPanelViewModel.TargetMbOption, out var target) ? $"{count} to under {target} MB"
+                : count == 1 ? "1 file" : $"{count} files";
+        });
+        var message = $"Would {FileActions.NameOf(jobs[0].Kind).ToLowerInvariant()} {string.Join(", ", parts)}";
+        _bus?.Publish(new CoveEvent(JobEventTypes.Completed, TestSource, AlertPriority.JobCompleted, message));
+    }
+
+    // Ctrl+Alt+Shift+P opens the UI kit's panel for teammates to copy from, and Ctrl+Alt+Shift+D the
+    // Files panel with made-up files. Either one closes whatever panel is open.
+    private void TogglePanel(string panelId, object? parameter = null)
     {
         if (_pillController is null)
         {
@@ -258,7 +282,7 @@ public partial class App : Application
         }
         else
         {
-            _pillController.OpenPanel(KitPanel.PanelId);
+            _pillController.OpenPanel(panelId, parameter);
         }
     }
 

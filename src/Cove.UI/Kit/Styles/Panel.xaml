@@ -16,21 +16,29 @@
       <Setter.Value>
         <ControlTemplate TargetType="kit:PanelFrame">
           <!-- The header and footer keep their height; the content gets what's left of the panel's
-               420 px and scrolls when it needs more. -->
-          <DockPanel>
-            <DockPanel DockPanel.Dock="Top" Height="{StaticResource PanelHeaderHeight}">
+               420 px and scrolls when it needs more.
+               A DockPanel lists its edges before its middle, so the tab indexes make Tab follow the
+               screen instead: back, tabs, close, content, footer options, main button. Each part is
+               "Local", so a tab index inside a panel's own content only counts within that part. -->
+          <DockPanel KeyboardNavigation.TabNavigation="Local">
+            <DockPanel DockPanel.Dock="Top"
+                       Height="{StaticResource PanelHeaderHeight}"
+                       KeyboardNavigation.TabNavigation="Local"
+                       KeyboardNavigation.TabIndex="1">
               <kit:IconButton x:Name="BackButton"
                               DockPanel.Dock="Left"
+                              TabIndex="1"
                               Margin="{StaticResource PanelBackButtonMargin}"
                               Glyph="{x:Static kit:Glyphs.Back}"
                               Label="Back"
                               Command="{TemplateBinding BackCommand}" />
               <kit:IconButton x:Name="PART_CloseButton"
                               DockPanel.Dock="Right"
+                              TabIndex="3"
                               Margin="{StaticResource PanelCloseButtonMargin}"
                               Glyph="{x:Static kit:Glyphs.Close}"
                               Label="Close" />
-              <Grid>
+              <Grid KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2">
                 <TextBlock x:Name="TitleText"
                            Style="{StaticResource TitleTextStyle}"
                            VerticalAlignment="Center"
@@ -41,20 +49,29 @@
 
             <Border x:Name="FooterArea"
                     DockPanel.Dock="Bottom"
+                    KeyboardNavigation.TabNavigation="Local"
+                    KeyboardNavigation.TabIndex="3"
                     Margin="{StaticResource PanelFooterMargin}"
                     Padding="{StaticResource PanelFooterPadding}"
                     BorderThickness="{StaticResource PanelFooterDivider}"
                     BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
               <DockPanel>
                 <ContentPresenter DockPanel.Dock="Right"
+                                  KeyboardNavigation.TabNavigation="Local"
+                                  KeyboardNavigation.TabIndex="2"
                                   Margin="{StaticResource PanelMainButtonMargin}"
                                   VerticalAlignment="Center"
                                   Content="{TemplateBinding MainButton}" />
-                <ContentPresenter VerticalAlignment="Center" Content="{TemplateBinding FooterOptions}" />
+                <ContentPresenter KeyboardNavigation.TabNavigation="Local"
+                                  KeyboardNavigation.TabIndex="1"
+                                  VerticalAlignment="Center"
+                                  Content="{TemplateBinding FooterOptions}" />
               </DockPanel>
             </Border>
 
             <ScrollViewer x:Name="PART_Content"
+                          KeyboardNavigation.TabNavigation="Local"
+                          KeyboardNavigation.TabIndex="2"
                           Margin="{StaticResource PanelContentMargin}"
                           Padding="{StaticResource PanelContentPadding}"
                           Focusable="False"

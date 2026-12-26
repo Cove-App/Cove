@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -38,6 +39,18 @@ public sealed partial class KitPanelViewModel : ObservableObject
 
     [RelayCommand]
     private void Back() => Page = KitPage.Controls;
+
+    // Shows what was dropped on the sample drop zone in the Convert sample. Only names are used.
+    [RelayCommand]
+    private void AddFiles(IReadOnlyList<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            Files.Add(new KitSampleFile(Path.GetFileName(path), "Dropped"));
+        }
+
+        Page = KitPage.Convert;
+    }
 
     // Takes the file off the list only; there's no real file.
     [RelayCommand]

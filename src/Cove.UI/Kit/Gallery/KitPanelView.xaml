@@ -63,6 +63,37 @@
           </kit:ListRow>
           <Slider Maximum="100" Value="40" SmallChange="1" LargeChange="10" AutomationProperties.Name="Sample slider" />
 
+          <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="{StaticResource GapBottom}" Text="Choices, and a small text field" />
+          <StackPanel Orientation="Horizontal">
+            <ListBox Style="{StaticResource ChoiceListStyle}" SelectedIndex="0" AutomationProperties.Name="Size">
+              <ListBoxItem Content="10 MB" />
+              <ListBoxItem Content="25 MB" />
+              <ListBoxItem Content="Custom" />
+            </ListBox>
+            <ui:TextBox Style="{StaticResource TextFieldSmallStyle}" Text="50" AutomationProperties.Name="Custom size in MB" />
+          </StackPanel>
+
+          <Border Style="{StaticResource DividerStyle}" />
+          <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="{StaticResource GapBottom}" Text="Drop zone (drop a file: it opens the Convert sample)" />
+          <kit:DropZone DropCommand="{Binding AddFilesCommand}">
+            <Button Style="{StaticResource LinkButtonSmallStyle}" Content="Browse" />
+          </kit:DropZone>
+          <!-- Alone in a panel, a strip gets its own pill shape: set kit:PanelShape.IsStrip on the view. -->
+          <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="{StaticResource GapTop}" Text="Key-tip tiles: press 1 or 2 while one has focus" />
+          <kit:KeyTipStrip>
+            <kit:KeyTipTile Glyph="{x:Static kit:Glyphs.Convert}"
+                            Label="Convert"
+                            KeyTip="1"
+                            Command="{Binding ShowPageCommand}"
+                            CommandParameter="{x:Static gallery:KitPage.Convert}" />
+            <kit:KeyTipTile Glyph="{x:Static kit:Glyphs.MusicNote}"
+                            Label="Media"
+                            KeyTip="2"
+                            Command="{Binding ShowPageCommand}"
+                            CommandParameter="{x:Static gallery:KitPage.NowPlaying}" />
+            <kit:KeyTipTile Glyph="{x:Static kit:Glyphs.Shelf}" Label="Shelf" KeyTip="3" IsEnabled="False" />
+          </kit:KeyTipStrip>
+
           <Border Style="{StaticResource DividerStyle}" />
           <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="Progress: running, paused, unknown" />
           <ProgressBar Margin="{StaticResource GapTop}" Value="57" AutomationProperties.Name="Running" />
