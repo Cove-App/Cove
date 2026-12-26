@@ -1,0 +1,238 @@
+<!--
+  Every control in Cove's UI kit, to copy from. Kit/README.md says what each one is for.
+  Three pages: the controls one by one, then two sample panels built only from them.
+  In another project, end the kit's xmlns with ";assembly=Cove.UI", as the README shows.
+-->
+<UserControl x:Class="Cove.UI.Kit.Gallery.KitPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:kit="clr-namespace:Cove.UI.Kit"
+             xmlns:gallery="clr-namespace:Cove.UI.Kit.Gallery"
+             Focusable="False">
+  <UserControl.Resources>
+
+    <!-- ═══ Page 1: the controls ═══ -->
+    <DataTemplate x:Key="ControlsPage">
+      <kit:PanelFrame Title="UI kit" Width="{StaticResource PanelWidthLarge}">
+        <StackPanel>
+          <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="Sample panels (Esc or the arrow comes back)" />
+          <StackPanel Orientation="Horizontal">
+            <Button Style="{StaticResource LinkButtonStyle}"
+                    Content="Now Playing and Mixer"
+                    Command="{Binding ShowPageCommand}"
+                    CommandParameter="{x:Static gallery:KitPage.NowPlaying}" />
+            <Button Style="{StaticResource LinkButtonStyle}"
+                    Margin="{StaticResource GapLeft}"
+                    Content="Convert files"
+                    Command="{Binding ShowPageCommand}"
+                    CommandParameter="{x:Static gallery:KitPage.Convert}" />
+          </StackPanel>
+
+          <Border Style="{StaticResource DividerStyle}" />
+          <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="Text" />
+          <TextBlock Style="{StaticResource TitleTextStyle}" Text="TitleTextStyle" />
+          <TextBlock Style="{StaticResource BodyTextStyle}" Text="BodyTextStyle" />
+          <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="SecondaryTextStyle" />
+          <TextBlock Style="{StaticResource TimeTextStyle}" Text="TimeTextStyle 1:12 / 3:48" />
+
+          <Border Style="{StaticResource DividerStyle}" />
+          <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="{StaticResource GapBottom}" Text="Buttons: main, standard, link, disabled" />
+          <StackPanel Orientation="Horizontal">
+            <ui:Button Style="{StaticResource MainButtonStyle}" Content="Main" />
+            <ui:Button Style="{StaticResource StandardButtonStyle}" Margin="{StaticResource GapLeft}" Content="Standard" />
+            <Button Style="{StaticResource LinkButtonStyle}" Margin="{StaticResource GapLeft}" Content="Link" />
+            <ui:Button Style="{StaticResource MainButtonStyle}" Margin="{StaticResource GapLeft}" IsEnabled="False" Content="Disabled" />
+          </StackPanel>
+
+          <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="{StaticResource GapTop}" Text="Icon buttons: plain, filled, small, disabled" />
+          <StackPanel Orientation="Horizontal">
+            <kit:IconButton Glyph="{x:Static kit:Glyphs.Previous}" Label="Previous" />
+            <kit:IconButton Style="{StaticResource IconButtonFilledStyle}" Glyph="{x:Static kit:Glyphs.Play}" Label="Play" />
+            <kit:IconButton Style="{StaticResource IconButtonSmallStyle}" Glyph="{x:Static kit:Glyphs.Close}" Label="Remove" />
+            <kit:IconButton IsEnabled="False" Glyph="{x:Static kit:Glyphs.Add}" Label="Add a timer" />
+          </StackPanel>
+
+          <Border Style="{StaticResource DividerStyle}" />
+          <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="{StaticResource GapBottom}" Text="Text field, toggle, slider" />
+          <ui:TextBox Style="{StaticResource TextFieldStyle}"
+                      PlaceholderText="Name (optional)"
+                      AutomationProperties.Name="Name" />
+          <kit:ListRow MinHeight="{StaticResource ListRowHeightLarge}" Title="Focus session" Subtitle="5 min break after">
+            <ui:ToggleSwitch IsChecked="True" AutomationProperties.Name="Focus session" />
+          </kit:ListRow>
+          <Slider Maximum="100" Value="40" SmallChange="1" LargeChange="10" AutomationProperties.Name="Sample slider" />
+
+          <Border Style="{StaticResource DividerStyle}" />
+          <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="Progress: running, paused, unknown" />
+          <ProgressBar Margin="{StaticResource GapTop}" Value="57" AutomationProperties.Name="Running" />
+          <ProgressBar Margin="{StaticResource GapTop}"
+                       Value="45"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       AutomationProperties.Name="Paused" />
+          <ProgressBar Margin="{StaticResource GapTop}" IsIndeterminate="True" AutomationProperties.Name="Working" />
+
+          <Border Style="{StaticResource DividerStyle}" />
+          <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="Rows, and a list to pick from" />
+          <kit:ListRow Glyph="{x:Static kit:Glyphs.Microphone}" Title="Discord">
+            <ui:Button Style="{StaticResource StandardButtonStyle}" Content="Mute" />
+          </kit:ListRow>
+          <kit:FileRow FileName="Essay.pdf" Details="1.1 MB" />
+          <ListBox Style="{StaticResource RowListStyle}" SelectedIndex="0" AutomationProperties.Name="Recent commands">
+            <ListBoxItem AutomationProperties.Name="convert to pdf">
+              <kit:ListRow Glyph="{x:Static kit:Glyphs.History}" Title="convert to pdf" />
+            </ListBoxItem>
+            <ListBoxItem AutomationProperties.Name="timer 25">
+              <kit:ListRow Glyph="{x:Static kit:Glyphs.History}" Title="timer 25" />
+            </ListBoxItem>
+          </ListBox>
+        </StackPanel>
+      </kit:PanelFrame>
+    </DataTemplate>
+
+    <!-- ═══ Page 2: Now Playing and the Mixer ═══
+         The real panel has no BackCommand: it's here only to come back to the controls. -->
+    <DataTemplate x:Key="NowPlayingPage">
+      <kit:PanelFrame BackCommand="{Binding BackCommand}">
+        <kit:PanelFrame.Header>
+          <ListBox Style="{StaticResource PanelTabsStyle}" SelectedIndex="{Binding MediaTab}" AutomationProperties.Name="Media">
+            <ListBoxItem Content="Now Playing" />
+            <ListBoxItem Content="Mixer" />
+          </ListBox>
+        </kit:PanelFrame.Header>
+
+        <Grid>
+          <DockPanel>
+            <DockPanel.Style>
+              <Style TargetType="DockPanel">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding MediaTab}" Value="0">
+                    <Setter Property="Visibility" Value="Visible" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </DockPanel.Style>
+
+            <!-- Set Source to the song's cover; without it the placeholder shows. -->
+            <kit:RoundedImage DockPanel.Dock="Left" Style="{StaticResource CoverImageStyle}" />
+
+            <DockPanel DockPanel.Dock="Bottom">
+              <TextBlock DockPanel.Dock="Left" Style="{StaticResource TimeTextStyle}" VerticalAlignment="Center" Text="1:12" />
+              <TextBlock DockPanel.Dock="Right" Style="{StaticResource TimeTextStyle}" Margin="{StaticResource GapLeft}" VerticalAlignment="Center" Text="3:48" />
+              <Slider Margin="{StaticResource GapLeft}" Maximum="228" Value="72" SmallChange="10" LargeChange="10" AutomationProperties.Name="Seek" />
+            </DockPanel>
+
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+              <kit:IconButton Glyph="{x:Static kit:Glyphs.Previous}" Label="Previous" />
+              <kit:IconButton Style="{StaticResource IconButtonFilledStyle}" Glyph="{x:Static kit:Glyphs.Pause}" Label="Pause" />
+              <kit:IconButton Glyph="{x:Static kit:Glyphs.Next}" Label="Next" />
+            </StackPanel>
+
+            <StackPanel>
+              <TextBlock Style="{StaticResource TitleTextStyle}" Text="Low Tide" />
+              <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="Marlow Bay · Spotify" />
+            </StackPanel>
+          </DockPanel>
+
+          <StackPanel>
+            <StackPanel.Style>
+              <Style TargetType="StackPanel">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding MediaTab}" Value="1">
+                    <Setter Property="Visibility" Value="Visible" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </StackPanel.Style>
+
+            <kit:ListRow MinHeight="{StaticResource ListRowHeightMedium}" ContentFills="True" Title="Spotify">
+              <kit:ListRow.Icon>
+                <kit:RoundedImage Style="{StaticResource AppIconStyle}" />
+              </kit:ListRow.Icon>
+              <DockPanel>
+                <kit:IconButton DockPanel.Dock="Right" Glyph="{x:Static kit:Glyphs.Volume}" Label="Mute Spotify" />
+                <Slider Maximum="100" Value="80" SmallChange="2" LargeChange="10" AutomationProperties.Name="Spotify volume" />
+              </DockPanel>
+            </kit:ListRow>
+
+            <!-- Muted: a grey slider, and the mute icon in the critical colour. -->
+            <kit:ListRow MinHeight="{StaticResource ListRowHeightMedium}"
+                         ContentFills="True"
+                         Title="System sounds"
+                         Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+              <kit:ListRow.Icon>
+                <kit:RoundedImage Style="{StaticResource AppIconStyle}" />
+              </kit:ListRow.Icon>
+              <DockPanel>
+                <kit:IconButton DockPanel.Dock="Right"
+                                Glyph="{x:Static kit:Glyphs.Mute}"
+                                Label="Unmute System sounds"
+                                Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                <Slider Maximum="100"
+                        Value="30"
+                        SmallChange="2"
+                        LargeChange="10"
+                        Foreground="{DynamicResource TextFillColorDisabledBrush}"
+                        AutomationProperties.Name="System sounds volume" />
+              </DockPanel>
+            </kit:ListRow>
+
+            <Border Style="{StaticResource DividerStyle}" />
+            <kit:ListRow Glyph="{x:Static kit:Glyphs.Headphone}" Title="Headphones (USB Audio)">
+              <kit:IconButton Style="{StaticResource IconButtonSmallStyle}" Glyph="{x:Static kit:Glyphs.ChevronDown}" Label="Choose the output" />
+            </kit:ListRow>
+          </StackPanel>
+        </Grid>
+      </kit:PanelFrame>
+    </DataTemplate>
+
+    <!-- ═══ Page 3: Convert, with files added ═══ -->
+    <DataTemplate x:Key="ConvertPage">
+      <kit:PanelFrame Title="{Binding ConvertTitle}"
+                      Width="{StaticResource PanelWidthLarge}"
+                      BackCommand="{Binding BackCommand}">
+        <kit:PanelFrame.FooterOptions>
+          <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="The action's options go here" />
+        </kit:PanelFrame.FooterOptions>
+        <kit:PanelFrame.MainButton>
+          <!-- Here the main button only closes the panel. -->
+          <ui:Button Style="{StaticResource MainButtonStyle}" Content="Convert" Command="{x:Static kit:PanelCommands.Close}" />
+        </kit:PanelFrame.MainButton>
+
+        <StackPanel>
+          <ItemsControl ItemsSource="{Binding Files}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <kit:FileRow FileName="{Binding Name}"
+                             Details="{Binding Size}"
+                             RemoveCommand="{Binding DataContext.RemoveFileCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                             RemoveCommandParameter="{Binding}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Style="{StaticResource LinkButtonStyle}" Content="Add files" />
+        </StackPanel>
+      </kit:PanelFrame>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <!-- Changing Page swaps the whole PanelFrame, so each step has its own header, footer and width,
+       and focus starts in the new step's content. -->
+  <ContentControl Content="{Binding}" Focusable="False">
+    <ContentControl.Style>
+      <Style TargetType="ContentControl">
+        <Setter Property="ContentTemplate" Value="{StaticResource ControlsPage}" />
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding Page}" Value="{x:Static gallery:KitPage.NowPlaying}">
+            <Setter Property="ContentTemplate" Value="{StaticResource NowPlayingPage}" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding Page}" Value="{x:Static gallery:KitPage.Convert}">
+            <Setter Property="ContentTemplate" Value="{StaticResource ConvertPage}" />
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+    </ContentControl.Style>
+  </ContentControl>
+</UserControl>

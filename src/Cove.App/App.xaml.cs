@@ -6,6 +6,7 @@ using Cove.Core.Events;
 using Cove.Core.Modules;
 using Cove.Core.Settings;
 using Cove.Files;
+using Cove.SystemModules.Quiet;
 using Cove.UI.Pill;
 using H.NotifyIcon;
 using Microsoft.Win32;
@@ -14,6 +15,7 @@ using Wpf.Ui.Appearance;
 #if DEBUG
 using System.Windows.Input;
 using Cove.UI.DevTools;
+using Cove.UI.Kit.Gallery;
 #endif
 
 namespace Cove.App;
@@ -41,7 +43,7 @@ public partial class App : Application
     private ModuleLoader? _modules;
     private bool _quitting;
 #if DEBUG
-    private DebugHotKey? _testPanelShortcut;
+    private DebugHotKey? _kitPanelShortcut;
 #endif
 
     protected override void OnStartup(StartupEventArgs e)
@@ -93,8 +95,8 @@ public partial class App : Application
         StartModules(_modules);
 #if DEBUG
         AddTestAlertsMenuItem();
-        _testPanelShortcut = new DebugHotKey(
-            ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, Key.P, ToggleTestPanel);
+        _kitPanelShortcut = new DebugHotKey(
+            ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, Key.P, ToggleKitPanel);
 #endif
 
         // The guard raises this on a thread-pool thread, so hop to the UI thread before doing anything.
@@ -114,7 +116,7 @@ public partial class App : Application
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
 
 #if DEBUG
-        _testPanelShortcut?.Dispose();
+        _kitPanelShortcut?.Dispose();
 #endif
 
         // Stop alerts first, then close an open panel, so its module hears OnClosed.
@@ -140,7 +142,7 @@ public partial class App : Application
     }
 
     // Every module Cove runs. Now Playing (S-01) joins with its song alerts in S-06.
-    private static IModule[] CreateModules(IEventBus bus) => [new FilesModule(bus)];
+    private static IModule[] CreateModules(IEventBus bus) => [new FilesModule(bus), new QuietModule(bus)];
 
     // async void: called once from OnStartup, so everything in it is caught and logged (CLAUDE.md 10.2).
     private static async void StartModules(ModuleLoader modules)
@@ -199,16 +201,16 @@ public partial class App : Application
     private IPanel[] CreatePanels()
     {
 #if DEBUG
-        return [new TestPanel(close: () => _pillController?.ClosePanel())];
+        return [new KitPanel()];
 #else
         return [];
 #endif
     }
 
 #if DEBUG
-    // TODO(C-12): remove the test alerts and the test panel once real modules and the Menu show the
-    // pill. The delay leaves time to click into another app first, to check that alerts don't take
-    // focus when they appear (clicking the tray menu itself always does).
+    // TODO(C-12): remove the test alerts once real modules and the Menu show the pill. The delay
+    // leaves time to click into another app first, to check that alerts don't take focus when they
+    // appear (clicking the tray menu itself always does).
     private const string TestSource = "debug";
     private static readonly TimeSpan TestAlertDelay = TimeSpan.FromSeconds(3);
 
@@ -221,7 +223,7 @@ public partial class App : Application
     }
 
     // C-07's done-when: three alerts in a row, and a button that runs its action. Convert opens
-    // the test panel, as a real download alert would open the Files panel.
+    // the kit panel, as a real download alert would open the Files panel.
     private void PublishTestAlerts()
     {
         if (_bus is null)
@@ -231,7 +233,7 @@ public partial class App : Application
 
         var convert = new CoveAction("Convert", () =>
         {
-            _pillController?.OpenPanel(TestPanel.PanelId);
+            _pillController?.OpenPanel(KitPanel.PanelId);
             return Task.CompletedTask;
         });
         _bus.Publish(new CoveEvent(CoveEventTypes.FileArrived, TestSource, AlertPriority.DownloadFinished, "IMG_2041.heic downloaded")
@@ -242,8 +244,8 @@ public partial class App : Application
         _bus.Publish(new CoveEvent(CoveEventTypes.MicStateChanged, TestSource, AlertPriority.MicInUse, "Mic on · Discord"));
     }
 
-    // Ctrl+Alt+Shift+P: opens the test panel, or closes it if it's open.
-    private void ToggleTestPanel()
+    // Ctrl+Alt+Shift+P: opens the UI kit's panel for teammates to copy from, or closes it if it's open.
+    private void ToggleKitPanel()
     {
         if (_pillController is null)
         {
@@ -256,7 +258,7 @@ public partial class App : Application
         }
         else
         {
-            _pillController.OpenPanel(TestPanel.PanelId);
+            _pillController.OpenPanel(KitPanel.PanelId);
         }
     }
 

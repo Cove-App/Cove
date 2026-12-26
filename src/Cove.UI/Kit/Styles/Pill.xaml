@@ -1,0 +1,107 @@
+<!-- The pill's own surfaces, and what an alert shows inside it. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:kit="clr-namespace:Cove.UI.Kit">
+
+  <ResourceDictionary.MergedDictionaries>
+    <!-- Loaded here too, so this file finds the sizes whatever order the files load in. -->
+    <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Tokens.xaml" />
+  </ResourceDictionary.MergedDictionaries>
+
+  <!-- Every pill surface: the theme's raised-surface fill, a hairline edge, and the theme's text
+       colour and font for whatever is inside it. -->
+  <Style x:Key="PillSurfaceStyle" TargetType="kit:CapsuleBorder">
+    <!-- TODO(C-15): try acrylic, time-limited. Without it (Windows 10, or "Transparency effects"
+         off on Windows 11), keep this solid theme colour. -->
+    <Setter Property="Background" Value="{DynamicResource SolidBackgroundFillColorQuarternaryBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+    <Setter Property="BorderThickness" Value="{StaticResource PillBorderThickness}" />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    <Setter Property="TextElement.FontFamily" Value="{StaticResource PillFontFamily}" />
+  </Style>
+
+  <!-- Alert: one line with fully round ends, as wide as its content. Its content sets its own
+       padding (PillContentPadding), since that depends on whether it ends in a button. -->
+  <Style x:Key="PillAlertSurfaceStyle" TargetType="kit:CapsuleBorder" BasedOn="{StaticResource PillSurfaceStyle}">
+    <Setter Property="Height" Value="{StaticResource PillHeight}" />
+    <Setter Property="MaxWidth" Value="{StaticResource AlertMaxWidth}" />
+  </Style>
+
+  <!-- Panel: a rounded rectangle that fits its content within the design's limits. -->
+  <Style x:Key="PillPanelSurfaceStyle" TargetType="kit:CapsuleBorder" BasedOn="{StaticResource PillSurfaceStyle}">
+    <Setter Property="MinWidth" Value="{StaticResource PanelMinWidth}" />
+    <Setter Property="MaxWidth" Value="{StaticResource PanelMaxWidth}" />
+    <Setter Property="MaxHeight" Value="{StaticResource PanelMaxHeight}" />
+    <Setter Property="Padding" Value="{StaticResource PanelPadding}" />
+    <Setter Property="MaxCornerRadius" Value="{StaticResource PanelCornerRadius}" />
+  </Style>
+
+  <!-- Main text inside the pill. -->
+  <Style x:Key="PillTextStyle" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    <Setter Property="FontSize" Value="{StaticResource PillFontSize}" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <!-- An alert's line: fills the space between the icon and the button, trimmed with "…". -->
+  <Style x:Key="PillAlertTextStyle" TargetType="TextBlock" BasedOn="{StaticResource PillTextStyle}">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+
+  <!-- The icon at the start of a pill line, 10 px before the text (SPEC.md alert board). The
+       colour is set per alert (AlertIcons). -->
+  <Style x:Key="PillIconStyle" TargetType="TextBlock">
+    <Setter Property="FontFamily" Value="{StaticResource PillIconFontFamily}" />
+    <Setter Property="FontSize" Value="{StaticResource PillIconSize}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="0,0,10,0" />
+  </Style>
+
+  <!-- The filled dot ("mic live", SPEC.md §8), centred in the same 16 px space as an icon. -->
+  <Style x:Key="PillDotStyle" TargetType="Ellipse">
+    <Setter Property="Width" Value="{StaticResource PillDotSize}" />
+    <Setter Property="Height" Value="{StaticResource PillDotSize}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Margin" Value="4,0,14,0" />
+  </Style>
+
+  <!-- The alert's action (SPEC.md §7): a small round button with accent text on a subtle fill,
+       10 px after the text. The accent brush is created by WPF-UI when it applies the theme. -->
+  <Style x:Key="PillActionButtonStyle" TargetType="Button">
+    <Setter Property="Height" Value="{StaticResource PillActionHeight}" />
+    <Setter Property="Padding" Value="12,0" />
+    <Setter Property="Margin" Value="10,0,0,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FontSize" Value="{StaticResource PillFontSize}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Chip"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="{StaticResource PillActionCornerRadius}"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <!-- Hover changes the text only, as Windows' link buttons do; the subtle fill is
+                 already there at rest. Pressed comes last, so it wins over hover. -->
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorSecondaryBrush}" />
+            </Trigger>
+            <!-- WinUI's subtle button gets a lighter fill while pressed. -->
+            <Trigger Property="IsPressed" Value="True">
+              <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+              <Setter TargetName="Chip" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+</ResourceDictionary>
