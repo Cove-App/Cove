@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Cove.Core.Contracts;
@@ -127,6 +128,11 @@ public sealed partial class FilesPanelViewModel : ObservableObject
 
         Refresh();
     }
+
+    // TODO(F-08): a dropped folder adds the files inside it. Until then folders are left out.
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task AddDroppedFilesAsync(IReadOnlyList<string> paths) =>
+        await AddFilesAsync(await Task.Run(() => paths.Where(File.Exists).ToList()));
 
     // Takes the file off the list only; the file itself is never touched.
     [RelayCommand]

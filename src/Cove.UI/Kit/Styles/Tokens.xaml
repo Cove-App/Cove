@@ -149,6 +149,9 @@
   <Thickness x:Key="ChoicePickedPadding">9,0</Thickness>
   <Thickness x:Key="ChoiceMargin">0,0,4,0</Thickness>
   <Thickness x:Key="ChoiceBorderThickness">1</Thickness>
+  <Thickness x:Key="ChoiceLabelMargin">0,0,10,0</Thickness>
+  <!-- Between rows of choices: 2 px above and below each, so 4 px, like between buttons. -->
+  <Thickness x:Key="ChoiceRowMargin">0,2</Thickness>
 
   <!-- Gaps between things in a panel, so views never need a number of their own. -->
   <Thickness x:Key="GapLeft">8,0,0,0</Thickness>

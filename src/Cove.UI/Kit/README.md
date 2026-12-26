@@ -37,7 +37,7 @@ Return that view from your `IPanel.CreateView()`. `PanelFrame` gives you:
 | Main button, one per panel | `ui:Button` with `MainButtonStyle` |
 | Other buttons | `ui:Button` with `StandardButtonStyle`, or `Button` with `LinkButtonStyle` |
 | Icon tiles with keys, such as the Files actions | `kit:KeyTipStrip` holding `kit:KeyTipTile`s with `Glyph`, `Label` and `KeyTip`. If that's the whole panel, set `kit:PanelShape.IsStrip="True"` on your view |
-| Pick one of a few | `ListBox` with `ChoiceListStyle` |
+| Pick one of a few | `ListBox` with `ChoiceListStyle`, after a `TextBlock` with `ChoiceLabelStyle` |
 | Somewhere to drop files | `kit:DropZone` with `DropCommand`, which gets the paths. Its content is the links under the text (`LinkButtonSmallStyle`) |
 | Icon button | `kit:IconButton` with `Glyph` and `Label`. Also `IconButtonFilledStyle` (play/pause) and `IconButtonSmallStyle` (inside a row) |
 | Row | `kit:ListRow`. Set `ContentFills="True"` for a slider row |

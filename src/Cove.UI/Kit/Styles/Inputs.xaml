@@ -11,8 +11,9 @@
                     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
 
   <ResourceDictionary.MergedDictionaries>
-    <!-- Loaded here too, so this file finds the sizes whatever order the files load in. -->
+    <!-- Loaded here too, so this file finds the sizes and text styles whatever order the files load in. -->
     <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Tokens.xaml" />
+    <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Text.xaml" />
   </ResourceDictionary.MergedDictionaries>
 
   <Style x:Key="SliderThumbStyle" TargetType="Thumb">
@@ -182,6 +183,13 @@
     <Setter Property="Width" Value="{StaticResource TextFieldSmallWidth}" />
     <Setter Property="Padding" Value="{StaticResource TextFieldSmallPadding}" />
     <Setter Property="FontSize" Value="{StaticResource SecondaryFontSize}" />
+  </Style>
+
+  <!-- The word before a row of choices: "To", "Under". -->
+  <Style x:Key="ChoiceLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextStyle}">
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    <Setter Property="Margin" Value="{StaticResource ChoiceLabelMargin}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <!-- One button in ChoiceListStyle; the picked one has the accent colour. -->

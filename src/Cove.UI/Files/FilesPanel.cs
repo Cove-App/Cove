@@ -1,0 +1,44 @@
+using Cove.Core.Contracts;
+
+namespace Cove.UI.Files;
+
+/// <summary>
+/// The Files panel (SPEC.md §9): convert, compress, upload or copy text from files. Open it with a
+/// list of full paths to load those files, or with nothing to start empty.
+/// </summary>
+/// <param name="run">Starts the jobs the user asked for. TODO(C-10): the job service.</param>
+/// <param name="readSize">Reads a file's size. Leave it out for real files.</param>
+public sealed class FilesPanel(Action<IReadOnlyList<Job>> run, Func<string, long?>? readSize = null) : IPanel
+{
+    /// <summary>The panel's id, for <see cref="IPanelHost.OpenPanel"/>.</summary>
+    public const string PanelId = "files";
+
+    // The open panel's state; each opening starts afresh.
+    private FilesPanelViewModel? _open;
+
+    public string Id => PanelId;
+
+    public string Title => "Files";
+
+    public char MenuLetter => 'D';
+
+    // The strip is a quick choice, like the Menu. The later steps wait for files to be dragged in
+    // from another window, so they stay.
+    public bool ClosesOnOutsideClick => _open is null or { Step: FilesStep.Actions };
+
+    public object CreateView()
+    {
+        _open = new FilesPanelViewModel(run, readSize);
+        return new FilesPanelView { DataContext = _open };
+    }
+
+    public void OnOpened(object? parameter)
+    {
+        if (parameter is IReadOnlyList<string> paths)
+        {
+            _open?.AddFilesCommand.Execute(paths);
+        }
+    }
+
+    public void OnClosed() => _open = null;
+}

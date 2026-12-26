@@ -106,6 +106,24 @@ public sealed class FilesPanelViewModelTests
     }
 
     [Fact]
+    public async Task DroppedFolders_AreLeftOut()
+    {
+        var file = typeof(FilesPanelViewModelTests).Assembly.Location;
+
+        await _panel.AddDroppedFilesCommand.ExecuteAsync(new[] { AppContext.BaseDirectory, file });
+
+        Assert.Equal(file, Assert.Single(_panel.Files).FullPath);
+    }
+
+    [Fact]
+    public async Task ScreenReaders_GetTheNameAndTheDetails()
+    {
+        await AddAsync(Heic, @"Z:\gone.heic");
+
+        Assert.Equal(new[] { "IMG_2041.heic, 3.0 MB", "gone.heic" }, _panel.Files.Select(file => file.Description));
+    }
+
+    [Fact]
     public async Task AFileWhoseSizeCannotBeRead_StillWorks()
     {
         await AddAsync(@"Z:\gone.heic");

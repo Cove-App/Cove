@@ -2,6 +2,9 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-25 — The Files panel follows the design's three steps (actions, drop zone, files), not card C-09's single panel — Qadeer (Lead)
+- 2026-12-25 — Convert has a row of format buttons per kind of file, not a drop-down per file — Qadeer (Lead)
+- 2026-12-25 — The Files panel has no pin button until C-16 and no "More" action, since its tools are version 1.1 — Qadeer (Lead)
 - 2026-12-25 — Controls use WPF-UI's styles app-wide, with Cove's UI kit on top — Qadeer (Lead)
 - 2026-12-25 — The pill keeps a solid theme colour for now; acrylic becomes a time-limited try in C-15 — Qadeer (Lead)
 - 2026-12-25 — The pill has the design's shadow; clicks on its faint edge reach the pill, not the app underneath — Qadeer (Lead)
