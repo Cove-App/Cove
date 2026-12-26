@@ -1,7 +1,8 @@
 <!--
   Buttons for panels:
     StandardButtonStyle, MainButtonStyle   for ui:Button; one main (accent) button per panel
-    LinkButtonStyle                        for Button; "Add files", "Browse"
+    LinkButtonStyle                        for Button; "Add files"
+    LinkButtonSmallStyle                   for Button; inside a drop zone, "Browse"
     kit:IconButton                         plain by default, or IconButtonFilledStyle / IconButtonSmallStyle
 -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -57,6 +58,11 @@
         </ControlTemplate>
       </Setter.Value>
     </Setter>
+  </Style>
+
+  <Style x:Key="LinkButtonSmallStyle" TargetType="Button" BasedOn="{StaticResource LinkButtonStyle}">
+    <Setter Property="Height" Value="{StaticResource LinkButtonSmallHeight}" />
+    <Setter Property="FontSize" Value="{StaticResource SecondaryFontSize}" />
   </Style>
 
   <!-- The plain icon button: back, close, previous, next. -->

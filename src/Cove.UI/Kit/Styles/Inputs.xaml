@@ -174,4 +174,75 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
+  <!-- For a short number next to choices, such as a custom size. -->
+  <Style x:Key="TextFieldSmallStyle" TargetType="ui:TextBox" BasedOn="{StaticResource TextFieldStyle}">
+    <Setter Property="ClearButtonEnabled" Value="False" />
+    <Setter Property="MinHeight" Value="{StaticResource TextFieldSmallHeight}" />
+    <Setter Property="Height" Value="{StaticResource TextFieldSmallHeight}" />
+    <Setter Property="Width" Value="{StaticResource TextFieldSmallWidth}" />
+    <Setter Property="Padding" Value="{StaticResource TextFieldSmallPadding}" />
+    <Setter Property="FontSize" Value="{StaticResource SecondaryFontSize}" />
+  </Style>
+
+  <!-- One button in ChoiceListStyle; the picked one has the accent colour. -->
+  <Style x:Key="ChoiceItemStyle" TargetType="ListBoxItem">
+    <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
+    <Setter Property="Height" Value="{StaticResource ChoiceHeight}" />
+    <Setter Property="MinWidth" Value="{StaticResource ChoiceMinWidth}" />
+    <Setter Property="Margin" Value="{StaticResource ChoiceMargin}" />
+    <Setter Property="Padding" Value="{StaticResource ChoicePadding}" />
+    <Setter Property="FontSize" Value="{StaticResource SecondaryFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+    <Setter Property="BorderThickness" Value="{StaticResource ChoiceBorderThickness}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+          <Border Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{DynamicResource ControlCornerRadius}"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+              <Setter Property="BorderThickness" Value="0" />
+              <Setter Property="Padding" Value="{StaticResource ChoicePickedPadding}" />
+              <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A few choices side by side with one picked, such as formats: a ListBox, so the arrow keys
+       pick. Enter is left for the panel's main button. -->
+  <Style x:Key="ChoiceListStyle" TargetType="ListBox">
+    <Setter Property="ItemContainerStyle" Value="{StaticResource ChoiceItemStyle}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="KeyboardNavigation.TabNavigation" Value="Once" />
+    <Setter Property="KeyboardNavigation.DirectionalNavigation" Value="Contained" />
+    <Setter Property="ItemsPanel">
+      <Setter.Value>
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBox">
+          <ItemsPresenter />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
 </ResourceDictionary>

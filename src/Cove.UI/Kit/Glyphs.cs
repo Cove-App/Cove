@@ -11,6 +11,7 @@ public static class Glyphs
     public const string Back = "\uE76B";
     public const string ChevronDown = "\uE70D";
     public const string Close = "\uE711";
+    public const string Download = "\uE896";
     public const string Headphone = "\uE7F6";
     public const string History = "\uE81C";
     public const string Link = "\uE71B";
@@ -25,6 +26,14 @@ public static class Glyphs
     public const string Pause = "\uF8AE";
     public const string Play = "\uF5B0";
     public const string Previous = "\uF8AC";
+
+    // The Files actions. Windows' icon font has nothing like the board's Copy text icon, so that
+    // one is its letters icon.
+    public const string Compress = "\uE73F";
+    public const string Convert = "\uE8AB";
+    public const string CopyText = "\uE8D2";
+    public const string Shelf = "\uE7B8";
+    public const string Upload = "\uE898";
 
     // File types; FileTypeGlyphs picks one from a file's name.
     public const string AudioFile = "\uE8D6";

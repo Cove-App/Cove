@@ -23,6 +23,24 @@
   <sys:Double x:Key="PanelMaxHeight">420</sys:Double>
   <sys:Double x:Key="PanelCornerRadius">12</sys:Double>
 
+  <!-- A strip of key-tip tiles: the Files actions and the Menu (SPEC.md §4 to §6). It's MenuHeight
+       tall. 4 px here plus each tile's 2 px leaves the board's 6 px at the ends and 4 px between. -->
+  <Thickness x:Key="StripPadding">4,0</Thickness>
+  <sys:Double x:Key="StripCornerRadius">20</sys:Double>
+  <sys:Double x:Key="TileWidth">54</sys:Double>
+  <sys:Double x:Key="TileHeight">52</sys:Double>
+  <Thickness x:Key="TileMargin">2,0</Thickness>
+  <CornerRadius x:Key="TileCornerRadius">8</CornerRadius>
+  <Thickness x:Key="TileFocusRingThickness">2</Thickness>
+  <sys:Double x:Key="TileGlyphSize">18</sys:Double>
+  <sys:Double x:Key="TileFontSize">11</sys:Double>
+  <Thickness x:Key="TileLabelMargin">0,4,0,0</Thickness>
+  <sys:Double x:Key="KeyTipSize">13</sys:Double>
+  <sys:Double x:Key="KeyTipFontSize">9</sys:Double>
+  <Thickness x:Key="KeyTipMargin">0,3,4,0</Thickness>
+  <Thickness x:Key="KeyTipBorderThickness">1</Thickness>
+  <CornerRadius x:Key="KeyTipCornerRadius">3</CornerRadius>
+
   <!-- A one-line pill's content: 14 px in from the left, 16 px from the right, or 4 px when it
        ends in a button (SPEC.md alert board). -->
   <Thickness x:Key="PillContentPadding">14,0,16,0</Thickness>
@@ -68,6 +86,7 @@
   <sys:Double x:Key="ButtonHeight">32</sys:Double>
   <Thickness x:Key="StandardButtonPadding">16,0</Thickness>
   <Thickness x:Key="LinkButtonPadding">4,0</Thickness>
+  <sys:Double x:Key="LinkButtonSmallHeight">24</sys:Double>
   <sys:Double x:Key="IconButtonSize">32</sys:Double>
   <sys:Double x:Key="IconButtonGlyphSize">14</sys:Double>
   <sys:Double x:Key="IconButtonSmallSize">28</sys:Double>
@@ -111,6 +130,26 @@
   <GridLength x:Key="ListRowTitleWidth">92</GridLength>
   <Thickness x:Key="FileRowDetailsMargin">0,0,10,0</Thickness>
 
+  <!-- The drop zone (html/06). Its height makes the panel 168 px tall with the header and edges.
+       The accent fill during a drag is 8% (10% in dark mode on the board). -->
+  <sys:Double x:Key="DropZoneHeight">110</sys:Double>
+  <sys:Double x:Key="DropZoneCornerRadius">8</sys:Double>
+  <sys:Double x:Key="DropZoneEdge">1</sys:Double>
+  <sys:Double x:Key="DropZoneDragEdge">2</sys:Double>
+  <DoubleCollection x:Key="DropZoneDashes">3,3</DoubleCollection>
+  <sys:Double x:Key="DropZoneDragOpacity">0.08</sys:Double>
+  <sys:Double x:Key="DropZoneGlyphSize">20</sys:Double>
+  <Thickness x:Key="DropZoneMessageMargin">0,6,0,0</Thickness>
+
+  <!-- Choices: a row of 28 px buttons with one picked, such as formats (html/06). -->
+  <sys:Double x:Key="ChoiceHeight">28</sys:Double>
+  <sys:Double x:Key="ChoiceMinWidth">44</sys:Double>
+  <Thickness x:Key="ChoicePadding">8,0</Thickness>
+  <!-- The picked one has no edge, so it needs that 1 px back to stay the same width. -->
+  <Thickness x:Key="ChoicePickedPadding">9,0</Thickness>
+  <Thickness x:Key="ChoiceMargin">0,0,4,0</Thickness>
+  <Thickness x:Key="ChoiceBorderThickness">1</Thickness>
+
   <!-- Gaps between things in a panel, so views never need a number of their own. -->
   <Thickness x:Key="GapLeft">8,0,0,0</Thickness>
   <Thickness x:Key="GapTop">0,8,0,0</Thickness>
@@ -147,5 +186,9 @@
   <!-- Text field (html/10). -->
   <sys:Double x:Key="TextFieldHeight">32</sys:Double>
   <Thickness x:Key="TextFieldPadding">10,0</Thickness>
+  <!-- For a short number next to choices, such as a custom size. Not on the boards. -->
+  <sys:Double x:Key="TextFieldSmallHeight">28</sys:Double>
+  <sys:Double x:Key="TextFieldSmallWidth">48</sys:Double>
+  <Thickness x:Key="TextFieldSmallPadding">6,0</Thickness>
 
 </ResourceDictionary>
