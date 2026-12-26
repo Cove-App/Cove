@@ -16,6 +16,7 @@ using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Gdi;
 using Windows.Win32.UI.HiDpi;
 using Windows.Win32.UI.WindowsAndMessaging;
+using Wpf.Ui.Appearance;
 
 namespace Cove.UI.Pill;
 
@@ -60,6 +61,8 @@ public sealed partial class PillWindow : Window, IPillView
     private readonly Style _actionButtonStyle;
     private readonly Thickness _contentPadding;
     private readonly Thickness _contentPaddingWithAction;
+    private readonly double _shadowOpacityLight;
+    private readonly double _shadowOpacityDark;
 
     private nint _handle;
     private PillState _shownState = PillState.Hidden;
@@ -78,13 +81,18 @@ public sealed partial class PillWindow : Window, IPillView
         _actionButtonStyle = (Style)FindResource("PillActionButtonStyle");
         _contentPadding = (Thickness)FindResource("PillContentPadding");
         _contentPaddingWithAction = (Thickness)FindResource("PillContentPaddingWithAction");
+        _shadowOpacityLight = (double)FindResource("PillShadowOpacityLight");
+        _shadowOpacityDark = (double)FindResource("PillShadowOpacityDark");
 
         // Starts slid up and see-through, ready to slide in the first time it's shown.
         Slide.Y = -SlideDistance;
-        Surface.Opacity = 0;
+        Shell.Opacity = 0;
 
         // Create the native window now, while hidden, so its styles are set before it's ever shown.
         new WindowInteropHelper(this).EnsureHandle();
+
+        UpdateShadow(ApplicationThemeManager.GetAppTheme());
+        ApplicationThemeManager.Changed += OnThemeChanged;
 
         SizeChanged += (_, _) => PlaceAtTopCenter();
         DpiChanged += (_, _) => PlaceAtTopCenter();
@@ -161,7 +169,7 @@ public sealed partial class PillWindow : Window, IPillView
             Surface.Child = null; // lets a closed panel's view go
         };
         Slide.BeginAnimation(TranslateTransform.YProperty, slide);
-        Surface.BeginAnimation(OpacityProperty, AnimateTo(0, ShrinkDuration, Accelerate()));
+        Shell.BeginAnimation(OpacityProperty, AnimateTo(0, ShrinkDuration, Accelerate()));
     }
 
     /// <inheritdoc />
@@ -209,6 +217,13 @@ public sealed partial class PillWindow : Window, IPillView
         {
             ClickedOutside?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        // A static event: unsubscribing lets the window go.
+        ApplicationThemeManager.Changed -= OnThemeChanged;
+        base.OnClosed(e);
     }
 
     // Close to Fluent's "decelerate" and "accelerate" curves (SPEC.md §14).
@@ -293,12 +308,18 @@ public sealed partial class PillWindow : Window, IPillView
         }
     }
 
+    private void OnThemeChanged(ApplicationTheme theme, Color accent) => UpdateShadow(theme);
+
+    // The design's shadow is stronger in dark mode, where it's harder to see (SPEC.md §4).
+    private void UpdateShadow(ApplicationTheme theme) =>
+        Shadow.Opacity = theme == ApplicationTheme.Dark ? _shadowOpacityDark : _shadowOpacityLight;
+
     private void SlideIn()
     {
         // The surface takes its new size at once; only its position and opacity animate.
         StopResize();
         Slide.BeginAnimation(TranslateTransform.YProperty, AnimateTo(0, GrowDuration, Decelerate()));
-        Surface.BeginAnimation(OpacityProperty, AnimateTo(1, GrowDuration, Decelerate()));
+        Shell.BeginAnimation(OpacityProperty, AnimateTo(1, GrowDuration, Decelerate()));
     }
 
     private void AnimateResize(Size from)
