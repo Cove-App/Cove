@@ -13,6 +13,8 @@
                 <!-- WPF-UI's colours. OnStartup switches them to Windows' light or dark mode. Kept here at
                      the top level, as in WPF-UI's docs, because WPF-UI swaps this dictionary on a theme change. -->
                 <ui:ThemesDictionary Theme="Light" />
+                <!-- WPF-UI's control styles: every standard control gets the Windows 11 look. -->
+                <ui:ControlsDictionary />
                 <!-- Cove's UI kit: sizes and styles built on the colours above. -->
                 <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/CoveTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>

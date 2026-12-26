@@ -14,11 +14,12 @@ namespace Cove.UI.Pill;
 /// Focus belongs to each state (<see cref="PillStateExtensions.TakesFocus"/>). Entering a state that
 /// takes it remembers the window that had it, so Esc or <see cref="ClosePanel"/> can give it back
 /// (the cursor returns to the same spot in Word). Moving between two such states keeps that window.
+/// Focus only goes back if the pill still has it: a user who moved to another app stays there.
 /// </para>
 /// <para>
 /// A click on another window closes the panel without moving focus: the user just chose where it
 /// goes. A panel that waits for input (<see cref="IPanel.ClosesOnOutsideClick"/> false) stays open
-/// instead, and if it's closed later, focus goes to the app the user was in last.
+/// instead. Clicking back into it makes the app the user came from the one that gets focus back.
 /// </para>
 /// <para>
 /// Panels are module code, so anything they throw is logged and the panel is closed; Cove keeps
@@ -49,7 +50,9 @@ public sealed class PillController : IPanelHost, IAlertDisplay
 
         // Esc only reaches the pill when the panel didn't use it to step back.
         _view.EscapePressed += (_, _) => ClosePanel();
+        _view.CloseRequested += (_, _) => ClosePanel();
         _view.ClickedOutside += (_, _) => OnClickedOutside();
+        _view.ClickedWhileUnfocused += (_, _) => OnClickedWhileUnfocused();
         _view.AlertActionClicked += OnAlertActionClicked;
     }
 
@@ -74,11 +77,7 @@ public sealed class PillController : IPanelHost, IAlertDisplay
             return;
         }
 
-        if (!State.TakesFocus())
-        {
-            // Read before the panel takes focus; afterwards the pill itself is in front (CLAUDE.md 11.1).
-            _focusToReturn = _view.GetForegroundWindow();
-        }
+        RememberFocusedWindow();
 
         if (_openPanel is { } current)
         {
@@ -218,17 +217,30 @@ public sealed class PillController : IPanelHost, IAlertDisplay
 
         if (ShouldCloseOnOutsideClick(panel))
         {
-            // The window the user clicked already has focus.
+            // The user just chose where focus goes.
             Close(returnFocus: false);
-            return;
         }
 
-        // The panel stays on screen without focus, e.g. while files are dragged in from Explorer.
-        // If it's closed later, focus goes to the app the user was in last.
-        var clickedWindow = _view.GetForegroundWindow();
-        if (clickedWindow != 0)
+        // Otherwise the panel stays on screen without focus, e.g. while files are dragged in from
+        // Explorer.
+    }
+
+    // An alert never takes focus, so a click on one has nothing to remember.
+    private void OnClickedWhileUnfocused()
+    {
+        if (State.TakesFocus())
         {
-            _focusToReturn = clickedWindow;
+            RememberFocusedWindow();
+        }
+    }
+
+    // Call this before the pill takes focus; afterwards the pill itself is in front (CLAUDE.md 11.1).
+    // If it already has focus, the window remembered earlier is still the right one.
+    private void RememberFocusedWindow()
+    {
+        if (!_view.HasFocus)
+        {
+            _focusToReturn = _view.GetForegroundWindow();
         }
     }
 
@@ -258,10 +270,11 @@ public sealed class PillController : IPanelHost, IAlertDisplay
         EndPanel(returnFocus);
     }
 
-    // Hides the pill once no panel is open and, unless the user clicked away, gives focus back.
+    // Hides the pill once no panel is open, and gives focus back if the pill still has it. If the
+    // user moved to another app meanwhile, focus stays there.
     private void EndPanel(bool returnFocus)
     {
-        var hadFocus = State.TakesFocus();
+        var hadFocus = _view.HasFocus;
         State = PillState.Hidden;
         _view.Hide();
         if (hadFocus && returnFocus)
