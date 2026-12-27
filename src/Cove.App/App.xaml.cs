@@ -295,8 +295,8 @@ public partial class App : Application
     }
 
     // C-11's done-when: ten mixed alerts at once. They show as six, the most important first: the mic, the
-    // timer, the failure, "Saved 2 files", "3 files downloaded" and the second song. Retry opens the Files
-    // panel, to try a button (C-07).
+    // timer and the failure for 8 s each, then "Saved 2 files", "3 files downloaded" and the second song for
+    // 4 s each. Retry opens the Files panel, to try a button (C-07).
     private void PublishTestAlerts()
     {
         if (_bus is null)

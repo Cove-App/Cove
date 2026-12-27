@@ -2,6 +2,7 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-27 — While the mouse is on an alert its countdown pauses and nothing replaces it or merges into it; a mouse already lying there when it appears counts only once it moves — Qadeer (Lead)
 - 2026-12-27 — A more important alert takes over the pill at once, and the one it replaced comes back afterwards — Qadeer (Lead)
 - 2026-12-27 — The alert queue words merged alerts itself ("3 files downloaded", "Saved 4 files", "2 timers done"; for songs and the mic only the newest shows) and gives counted ones no button; failures never merge, nor does a job that couldn't convert every file — Qadeer (Lead)
 - 2026-12-27 — The Files module no longer groups downloads itself: each publishes its alert straight away and the alert queue merges them — Qadeer (Lead)

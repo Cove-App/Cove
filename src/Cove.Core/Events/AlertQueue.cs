@@ -9,10 +9,14 @@ namespace Cove.Core.Events;
 /// <remarks>
 /// <para>
 /// The most important waiting alert shows next, and the oldest among equals, each for
-/// <see cref="ShowTime"/>; the pill changes straight from one to the next. A more important alert takes
-/// over at once, and the one it replaced comes back afterwards for its full time. Alerts of one kind that
-/// arrive within <see cref="MergeWindow"/> share one alert (<see cref="AlertMerging"/>), and one that's
-/// already showing changes in place. S-15 adds quiet time.
+/// <see cref="ShowTime"/> or <see cref="UrgentShowTime"/>; the pill changes straight from one to the
+/// next. A more important alert takes over at once, and the one it replaced comes back afterwards for
+/// its full time. Alerts of one kind that arrive within <see cref="MergeWindow"/> share one alert
+/// (<see cref="AlertMerging"/>), and one that's already showing changes in place. S-15 adds quiet time.
+/// </para>
+/// <para>
+/// While the mouse is on an alert its countdown is paused and nothing takes its place or merges into it,
+/// so it can't change just as the user clicks its button (Lead, 2026-12-27).
 /// </para>
 /// <para>
 /// While a panel is open the pill turns alerts down, and they're held. When the panel closes, at
@@ -27,6 +31,9 @@ public sealed class AlertQueue : IDisposable
 {
     /// <summary>How long an alert stays up (SPEC.md §5).</summary>
     public static readonly TimeSpan ShowTime = TimeSpan.FromSeconds(4);
+
+    /// <summary>How long the mic, a finished timer or a failure stays up (CLAUDE.md 9.3).</summary>
+    public static readonly TimeSpan UrgentShowTime = TimeSpan.FromSeconds(8);
 
     /// <summary>
     /// A held alert older than this is stale, e.g. a download the user already dealt with in the
@@ -52,6 +59,9 @@ public sealed class AlertQueue : IDisposable
 
     private Pending? _current;
     private ITimer? _hideTimer;
+    private DateTimeOffset _hideAt;
+    private TimeSpan _timeLeft; // while the mouse is on the alert
+    private bool _hovered;
     private bool _actionRunning;
     private bool _disposed;
 
@@ -77,6 +87,7 @@ public sealed class AlertQueue : IDisposable
 
         _display.PanelClosed += OnPanelClosed;
         _display.ActionClicked += OnActionClicked;
+        _display.AlertHoverChanged += OnAlertHoverChanged;
 
         // SubscribeAll is meant for the alert queue and logging (IEventBus).
         _subscription = bus.SubscribeAll(OnEvent);
@@ -84,6 +95,9 @@ public sealed class AlertQueue : IDisposable
 
     // Looked up each time rather than stored, so a queue created before logging starts still logs.
     private ILogger Logger => _logger ?? Log.Logger;
+
+    // The user is reading or using the alert on screen, so it mustn't end or change by itself.
+    private bool IsCurrentInUse => _hovered || _actionRunning;
 
     public void Dispose()
     {
@@ -96,6 +110,7 @@ public sealed class AlertQueue : IDisposable
         _subscription.Dispose();
         _display.PanelClosed -= OnPanelClosed;
         _display.ActionClicked -= OnActionClicked;
+        _display.AlertHoverChanged -= OnAlertHoverChanged;
         _hideTimer?.Dispose();
         _waiting.Clear();
     }
@@ -125,11 +140,11 @@ public sealed class AlertQueue : IDisposable
             return;
         }
 
-        // A more important alert takes over at once (Lead, 2026-12-27), unless a button on the one
-        // showing is still at work.
+        // A more important alert takes over at once (Lead, 2026-12-27), unless the user is using the
+        // one showing.
         var pending = new Pending([coveEvent], now);
         var isNext = _current is null
-            || (!_actionRunning && coveEvent.Priority > _current.Alert.Priority);
+            || (!IsCurrentInUse && coveEvent.Priority > _current.Alert.Priority);
         if (!isNext || !TryShow(pending))
         {
             _waiting.Add(pending);
@@ -146,7 +161,7 @@ public sealed class AlertQueue : IDisposable
             return true;
         }
 
-        if (_current is null || _actionRunning || !_current.Accepts(coveEvent, now))
+        if (_current is null || IsCurrentInUse || !_current.Accepts(coveEvent, now))
         {
             return false;
         }
@@ -159,7 +174,7 @@ public sealed class AlertQueue : IDisposable
         }
 
         _current = merged;
-        StartHideTimer(merged);
+        StartHideTimer(merged, ShowTimeFor(merged.Alert));
         return true;
     }
 
@@ -178,27 +193,50 @@ public sealed class AlertQueue : IDisposable
         }
 
         _current = pending;
-        StartHideTimer(pending);
+        StartHideTimer(pending, ShowTimeFor(pending.Alert));
         return true;
     }
 
-    private void StartHideTimer(Pending pending)
+    // Shows the most important waiting alert, if it's more important than the current one or there is none.
+    private bool TryShowNextWaiting()
     {
-        _hideTimer?.Dispose();
+        // MaxBy picks the first of equals, which is the oldest.
+        var next = _waiting.MaxBy(pending => pending.Alert.Priority);
+        if (next is null
+            || (_current is not null && next.Alert.Priority <= _current.Alert.Priority)
+            || !TryShow(next))
+        {
+            return false;
+        }
+
+        _waiting.Remove(next);
+        return true;
+    }
+
+    private void StartHideTimer(Pending pending, TimeSpan showTime)
+    {
+        StopHideTimer();
+        _hideAt = _time.GetUtcNow() + showTime;
 
         // TimeProvider timers fire on a thread-pool thread, and the pill must only be touched on the UI thread.
         _hideTimer = _time.CreateTimer(
             _ => _uiContext.Post(_ => OnShowTimeUp(pending), null),
             null,
-            ShowTime,
+            showTime,
             Timeout.InfiniteTimeSpan);
+    }
+
+    private void StopHideTimer()
+    {
+        _hideTimer?.Dispose();
+        _hideTimer = null;
     }
 
     private void OnShowTimeUp(Pending pending)
     {
-        // Not the current one any more if it was replaced or merged just as its time ran out. While a
-        // button's action runs, the alert stays up until the action finishes.
-        if (_disposed || _actionRunning || !ReferenceEquals(pending, _current))
+        // Not the current one any more if it was replaced or merged just as its time ran out. One the user
+        // is using stays up: until the mouse leaves, or until its button's action finishes.
+        if (_disposed || IsCurrentInUse || !ReferenceEquals(pending, _current))
         {
             return;
         }
@@ -207,22 +245,52 @@ public sealed class AlertQueue : IDisposable
     }
 
     // Moves on from the current alert: straight to the most important waiting one, or hides the pill.
+    // If a panel opened meanwhile, the alert is turned down and all of them stay until it closes.
     private void ShowNext()
     {
-        _current = null;
-        _hideTimer?.Dispose();
-        _hideTimer = null;
-
-        // MaxBy picks the first of equals, which is the oldest. If a panel opened meanwhile, the alert is
-        // turned down and all of them stay until it closes.
-        var next = _waiting.MaxBy(pending => pending.Alert.Priority);
-        if (next is not null && TryShow(next))
+        ForgetCurrent();
+        if (!TryShowNextWaiting())
         {
-            _waiting.Remove(next);
+            _display.HideAlert();
+        }
+    }
+
+    // The mouse isn't on the next alert until it moves there (IAlertDisplay.AlertHoverChanged).
+    private void ForgetCurrent()
+    {
+        StopHideTimer();
+        _current = null;
+        _hovered = false;
+    }
+
+    private void OnAlertHoverChanged(object? sender, bool hovered)
+    {
+        if (_disposed || _current is null || hovered == _hovered)
+        {
             return;
         }
 
-        _display.HideAlert();
+        _hovered = hovered;
+        if (_actionRunning)
+        {
+            // There's no countdown to pause: the queue moves on when the action finishes.
+            return;
+        }
+
+        if (hovered)
+        {
+            // Never below zero, if its time ran out in this very moment.
+            var left = _hideAt - _time.GetUtcNow();
+            _timeLeft = left > TimeSpan.Zero ? left : TimeSpan.Zero;
+            StopHideTimer();
+            return;
+        }
+
+        // Something more important may have arrived meanwhile, and had to wait for the mouse.
+        if (!TryShowNextWaiting())
+        {
+            StartHideTimer(_current, _timeLeft);
+        }
     }
 
     private void OnPanelClosed(object? sender, EventArgs e)
@@ -235,9 +303,7 @@ public sealed class AlertQueue : IDisposable
 
         // The panel took the place of the alert that was showing, so that one is over. Otherwise the next
         // alert would wait for its time to run out, with nothing on screen.
-        _hideTimer?.Dispose();
-        _hideTimer = null;
-        _current = null;
+        ForgetCurrent();
         if (_waiting.Count == 0)
         {
             return;
@@ -272,8 +338,7 @@ public sealed class AlertQueue : IDisposable
 
             // The alert stays up while its action runs; a second click does nothing.
             _actionRunning = true;
-            _hideTimer?.Dispose();
-            _hideTimer = null;
+            StopHideTimer();
             try
             {
                 await action.InvokeAsync();
@@ -304,6 +369,13 @@ public sealed class AlertQueue : IDisposable
             Logger.Debug(ex, "Alert queue failure after a button click");
         }
     }
+
+    // The alerts people most need to notice stay up longer. Muting the mic isn't one of them: the user
+    // just did that.
+    private static TimeSpan ShowTimeFor(CoveEvent alert) =>
+        alert.Priority is AlertPriority.MicInUse or AlertPriority.TimerFinished or AlertPriority.JobFailed
+            ? UrgentShowTime
+            : ShowTime;
 
     // Worth showing however long the panel was open (Lead, 2026-11-27). "Mic in use" isn't: if the
     // mic is still live, the mic module raises it again.

@@ -279,7 +279,7 @@ public sealed class AlertQueueTests : IDisposable
         _pill.ClosePanel();
 
         Assert.Equal(new[] { "show Saved photo.jpg", "show Couldn't finish clip.mp4" }, _pill.Calls);
-        Wait(AlertQueue.ShowTime);
+        Wait(AlertQueue.UrgentShowTime);
         Assert.Equal("hide", _pill.Calls[^1]);
     }
 
@@ -304,7 +304,7 @@ public sealed class AlertQueueTests : IDisposable
         _pill.Calls.Clear();
         for (var i = 0; i < 6; i++)
         {
-            Wait(AlertQueue.ShowTime);
+            Wait(AlertQueue.UrgentShowTime); // long enough for any of them
         }
 
         Assert.Equal(
@@ -328,7 +328,7 @@ public sealed class AlertQueueTests : IDisposable
         Publish("Focus done", AlertPriority.TimerFinished);
         Assert.Equal(new[] { "show Song", "show Focus done" }, _pill.Calls);
 
-        Wait(AlertQueue.ShowTime);
+        Wait(AlertQueue.UrgentShowTime);
         Assert.Equal("show Song", _pill.Calls[^1]);
 
         Wait(AlertQueue.ShowTime - TimeSpan.FromMilliseconds(1));
@@ -346,7 +346,7 @@ public sealed class AlertQueueTests : IDisposable
         Publish("Focus done", AlertPriority.TimerFinished);
         _pill.Calls.Clear();
 
-        Wait(AlertQueue.ShowTime);
+        Wait(AlertQueue.UrgentShowTime);
         Wait(AlertQueue.ShowTime);
 
         Assert.Equal(new[] { "show First", "show Second" }, _pill.Calls);
@@ -532,7 +532,7 @@ public sealed class AlertQueueTests : IDisposable
         var retry = new CoveAction("Retry", () => Task.CompletedTask);
         Publish(Failure("Couldn't convert a.png") with { Actions = [retry] });
         Publish(Failure("Couldn't convert b.png") with { Actions = [retry] });
-        Wait(AlertQueue.ShowTime);
+        Wait(AlertQueue.UrgentShowTime);
 
         Assert.Equal(new[] { "show Couldn't convert a.png", "show Couldn't convert b.png" }, _pill.Calls);
         Assert.Single(_pill.LastAlert!.Actions);
@@ -566,9 +566,180 @@ public sealed class AlertQueueTests : IDisposable
     {
         Publish(Mic("Mic on · Discord"));
         Publish(new CoveEvent(CoveEventTypes.MicStateChanged, "test", AlertPriority.MicMuteChanged, "Mic muted"));
-        Wait(AlertQueue.ShowTime);
+        Wait(AlertQueue.UrgentShowTime);
 
         Assert.Equal(new[] { "show Mic on · Discord", "show Mic muted" }, _pill.Calls);
+    }
+
+    [Theory]
+    [InlineData(AlertPriority.MicInUse)]
+    [InlineData(AlertPriority.TimerFinished)]
+    [InlineData(AlertPriority.JobFailed)]
+    public void UrgentAlert_StaysForEightSeconds(AlertPriority priority)
+    {
+        Publish("Urgent", priority);
+
+        Wait(TimeSpan.FromSeconds(8) - TimeSpan.FromMilliseconds(1));
+        Assert.DoesNotContain("hide", _pill.Calls);
+
+        Wait(TimeSpan.FromMilliseconds(1));
+        Assert.Equal("hide", _pill.Calls[^1]);
+    }
+
+    [Fact]
+    public void EveryOtherAlert_StaysForFourSeconds()
+    {
+        AlertPriority[] urgent = [AlertPriority.MicInUse, AlertPriority.TimerFinished, AlertPriority.JobFailed];
+        foreach (var priority in Enum.GetValues<AlertPriority>().Except(urgent))
+        {
+            _pill.Calls.Clear();
+            Publish("Not urgent", priority);
+            Wait(TimeSpan.FromSeconds(4));
+
+            Assert.Equal(new[] { "show Not urgent", "hide" }, _pill.Calls);
+        }
+    }
+
+    [Fact]
+    public void MouseOnTheAlert_PausesItsCountdown_WhichCarriesOnWhenItLeaves()
+    {
+        Publish("Saved photo.jpg");
+        Wait(TimeSpan.FromSeconds(3));
+
+        _pill.MoveMouse(onAlert: true);
+        Wait(TimeSpan.FromMinutes(1));
+        Assert.DoesNotContain("hide", _pill.Calls);
+
+        // One second was left.
+        _pill.MoveMouse(onAlert: false);
+        Wait(TimeSpan.FromMilliseconds(999));
+        Assert.DoesNotContain("hide", _pill.Calls);
+        Wait(TimeSpan.FromMilliseconds(1));
+        Assert.Equal("hide", _pill.Calls[^1]);
+    }
+
+    [Fact]
+    public void MouseOnTheAlertTwice_PausesItTwice()
+    {
+        Publish("Saved photo.jpg");
+        for (var i = 0; i < 2; i++)
+        {
+            Wait(TimeSpan.FromSeconds(1));
+            _pill.MoveMouse(onAlert: true);
+            Wait(TimeSpan.FromSeconds(10));
+            _pill.MoveMouse(onAlert: false);
+        }
+
+        // Two of its four seconds are left.
+        Wait(TimeSpan.FromMilliseconds(1999));
+        Assert.DoesNotContain("hide", _pill.Calls);
+        Wait(TimeSpan.FromMilliseconds(1));
+        Assert.Equal("hide", _pill.Calls[^1]);
+    }
+
+    // The timer had already fired, but the UI thread heard about the mouse first.
+    [Fact]
+    public void MouseArrivingJustAsTheTimeRunsOut_KeepsTheAlert()
+    {
+        Publish("Saved photo.jpg");
+        _time.Advance(AlertQueue.ShowTime);
+        _pill.MoveMouse(onAlert: true);
+        _ui.RunAll();
+        Assert.DoesNotContain("hide", _pill.Calls);
+
+        _pill.MoveMouse(onAlert: false);
+        Wait(TimeSpan.Zero);
+        Assert.Equal("hide", _pill.Calls[^1]);
+    }
+
+    [Fact]
+    public void MoreImportantAlert_WaitsForTheMouse_ThenTakesOver_AndTheOtherComesBack()
+    {
+        Publish("Saved photo.jpg", AlertPriority.JobCompleted);
+        _pill.MoveMouse(onAlert: true);
+        Publish("Song", AlertPriority.SongChanged);
+        Publish("Focus done", AlertPriority.TimerFinished);
+        Assert.Equal(new[] { "show Saved photo.jpg" }, _pill.Calls);
+
+        _pill.MoveMouse(onAlert: false);
+        Assert.Equal("show Focus done", _pill.Calls[^1]);
+
+        Wait(AlertQueue.UrgentShowTime);
+        Assert.Equal("show Saved photo.jpg", _pill.Calls[^1]);
+        Wait(AlertQueue.ShowTime);
+        Assert.Equal("show Song", _pill.Calls[^1]);
+    }
+
+    [Fact]
+    public void DownloadWhileTheMouseIsOnOne_DoesntChangeIt_AndGetsItsOwnAlertAfterwards()
+    {
+        Publish(Download("a.zip"));
+        _pill.MoveMouse(onAlert: true);
+        Publish(Download("b.zip"));
+        Publish(Download("c.zip"));
+        Assert.Equal(new[] { "show a.zip downloaded" }, _pill.Calls);
+
+        _pill.MoveMouse(onAlert: false);
+        Wait(AlertQueue.ShowTime);
+
+        Assert.Equal(new[] { "show a.zip downloaded", "show 2 files downloaded" }, _pill.Calls);
+    }
+
+    [Fact]
+    public void AfterAButtonClick_TheNextAlertsCountdownRuns_ThoughTheMouseIsStillThere()
+    {
+        var open = new CoveAction("Open", () => Task.CompletedTask);
+        Publish("Saved photo.jpg", open);
+        Publish("Saved clip.mp4");
+        _pill.MoveMouse(onAlert: true);
+
+        _pill.Click(open);
+        Assert.Equal("show Saved clip.mp4", _pill.Calls[^1]);
+
+        Wait(AlertQueue.ShowTime);
+        Assert.Equal("hide", _pill.Calls[^1]);
+    }
+
+    [Fact]
+    public void MouseLeavingWhileAButtonsActionRuns_LeavesTheAlertUpUntilItFinishes()
+    {
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(_ui);
+        try
+        {
+            var finish = new TaskCompletionSource();
+            var upload = new CoveAction("Upload", () => finish.Task);
+            Publish("Saved clip.mp4", upload);
+            _pill.MoveMouse(onAlert: true);
+            _pill.Click(upload);
+
+            _pill.MoveMouse(onAlert: false);
+            Wait(AlertQueue.UrgentShowTime);
+            Assert.DoesNotContain("hide", _pill.Calls);
+
+            finish.SetResult();
+            _ui.RunAll();
+            Assert.Equal("hide", _pill.Calls[^1]);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    [Fact]
+    public void PanelOpenedOverAnAlertTheMouseIsOn_EndsThatAlert()
+    {
+        Publish("Saved one.jpg");
+        _pill.MoveMouse(onAlert: true);
+        _pill.OpenPanel(); // the pill doesn't say the mouse left
+        Publish("Saved two.jpg");
+
+        _pill.ClosePanel();
+        Assert.Equal(new[] { "show Saved one.jpg", "show Saved two.jpg" }, _pill.Calls);
+
+        Wait(AlertQueue.ShowTime);
+        Assert.Equal("hide", _pill.Calls[^1]);
     }
 
     [Fact]
@@ -650,6 +821,8 @@ public sealed class AlertQueueTests : IDisposable
 
         public event EventHandler<CoveAction>? ActionClicked;
 
+        public event EventHandler<bool>? AlertHoverChanged;
+
         public List<string> Calls { get; } = new();
 
         public CoveEvent? LastAlert { get; private set; }
@@ -692,6 +865,8 @@ public sealed class AlertQueueTests : IDisposable
         }
 
         public void Click(CoveAction action) => ActionClicked?.Invoke(this, action);
+
+        public void MoveMouse(bool onAlert) => AlertHoverChanged?.Invoke(this, onAlert);
     }
 
     /// <summary>A clock that only moves when the test says so, with timers that fire as it passes them.</summary>

@@ -433,6 +433,34 @@ public sealed class PillControllerTests : IDisposable
     }
 
     [Fact]
+    public void MouseOnAnAlert_IsPassedOn()
+    {
+        var pill = NewController();
+        var hovers = new List<bool>();
+        pill.AlertHoverChanged += (_, hovered) => hovers.Add(hovered);
+        pill.ShowAlert(Alert("IMG_2041.heic downloaded"));
+
+        _view.MoveMouse(onAlert: true);
+        _view.MoveMouse(onAlert: false);
+
+        Assert.Equal(new[] { true, false }, hovers);
+    }
+
+    [Fact]
+    public void MouseMoving_AfterAPanelReplacedTheAlert_IsNotPassedOn()
+    {
+        var pill = NewController(new FakePanel("files"));
+        var hovers = 0;
+        pill.AlertHoverChanged += (_, _) => hovers++;
+        pill.ShowAlert(Alert("IMG_2041.heic downloaded"));
+        pill.OpenPanel("files");
+
+        _view.MoveMouse(onAlert: true);
+
+        Assert.Equal(0, hovers);
+    }
+
+    [Fact]
     public void ShowProgress_ThenHideProgress_WithoutTakingFocus()
     {
         var pill = NewController();
@@ -563,6 +591,8 @@ public sealed class PillControllerTests : IDisposable
 
         public event EventHandler<CoveAction>? AlertActionClicked;
 
+        public event EventHandler<bool>? AlertHoverChanged;
+
         public List<string> Calls { get; } = new();
 
         public bool AcceptsViews { get; set; } = true;
@@ -607,6 +637,8 @@ public sealed class PillControllerTests : IDisposable
         public void PressEscape() => EscapePressed?.Invoke(this, EventArgs.Empty);
 
         public void ClickAlertButton(CoveAction action) => AlertActionClicked?.Invoke(this, action);
+
+        public void MoveMouse(bool onAlert) => AlertHoverChanged?.Invoke(this, onAlert);
 
         // Like Windows, the clicked window has focus by the time the pill hears about it.
         public void ClickOutside(nint window = ExplorerWindow)
