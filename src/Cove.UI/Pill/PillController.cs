@@ -61,6 +61,7 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
         _view.ClickedOutside += (_, _) => OnClickedOutside();
         _view.ClickedWhileUnfocused += (_, _) => OnClickedWhileUnfocused();
         _view.AlertActionClicked += OnAlertActionClicked;
+        _view.AlertHoverChanged += OnAlertHoverChanged;
     }
 
     /// <summary>Raised after a panel closes, so alerts held while it was open can show (C-07).</summary>
@@ -68,6 +69,9 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
 
     /// <inheritdoc />
     public event EventHandler<CoveAction>? ActionClicked;
+
+    /// <inheritdoc />
+    public event EventHandler<bool>? AlertHoverChanged;
 
     /// <summary>What the pill is showing now.</summary>
     public PillState State { get; private set; } = PillState.Hidden;
@@ -230,6 +234,15 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
         if (State == PillState.Alert)
         {
             ActionClicked?.Invoke(this, action);
+        }
+    }
+
+    // Passed on to the alert queue, which pauses the alert's countdown.
+    private void OnAlertHoverChanged(object? sender, bool hovered)
+    {
+        if (State == PillState.Alert)
+        {
+            AlertHoverChanged?.Invoke(this, hovered);
         }
     }
 

@@ -289,14 +289,15 @@ public partial class App : Application
 
     private void AddTestAlertsMenuItem()
     {
-        var item = new System.Windows.Controls.MenuItem { Header = "Show 3 test alerts in 3 s" };
+        var item = new System.Windows.Controls.MenuItem { Header = "Show 10 test alerts in 3 s" };
         item.Click += (_, _) => RunAfter(TestAlertDelay, PublishTestAlerts);
         _trayIcon?.ContextMenu?.Items.Insert(0, item);
         _trayIcon?.ContextMenu?.Items.Insert(1, new System.Windows.Controls.Separator());
     }
 
-    // C-07's done-when: three alerts in a row, and a button that runs its action. Convert opens the
-    // Files panel empty, since there's no such file; a real download alert opens it with the file (S-07).
+    // C-11's done-when: ten mixed alerts at once. They show as six, the most important first: the mic, the
+    // timer and the failure for 8 s each, then "Saved 2 files", "3 files downloaded" and the second song for
+    // 4 s each. Retry opens the Files panel, to try a button (C-07).
     private void PublishTestAlerts()
     {
         if (_bus is null)
@@ -304,18 +305,38 @@ public partial class App : Application
             return;
         }
 
-        var convert = new CoveAction("Convert", () =>
+        var retry = new CoveAction("Retry", () =>
         {
             _pillController?.OpenPanel(FilesPanel.PanelId);
             return Task.CompletedTask;
         });
-        _bus.Publish(new CoveEvent(CoveEventTypes.FileArrived, TestSource, AlertPriority.DownloadFinished, "IMG_2041.heic downloaded")
+        CoveEvent[] burst =
+        [
+            new(CoveEventTypes.SongChanged, TestSource, AlertPriority.SongChanged, "Low Tide · Marlow Bay"),
+            new(CoveEventTypes.FileArrived, TestSource, AlertPriority.DownloadFinished, "IMG_2041.heic downloaded"),
+            TestSave("Essay.pdf"),
+            new(CoveEventTypes.FileArrived, TestSource, AlertPriority.DownloadFinished, "IMG_2042.heic downloaded"),
+            new(CoveEventTypes.TimerFinished, TestSource, AlertPriority.TimerFinished, "Focus done"),
+            new(CoveEventTypes.SongChanged, TestSource, AlertPriority.SongChanged, "Night Drive · Marlow Bay"),
+            new(JobEventTypes.Failed, TestSource, AlertPriority.JobFailed, "Couldn't convert notes.png") { Actions = [retry] },
+            TestSave("photo.jpg"),
+            new(CoveEventTypes.MicStateChanged, TestSource, AlertPriority.MicInUse, "Mic on · Discord"),
+            new(CoveEventTypes.FileArrived, TestSource, AlertPriority.DownloadFinished, "IMG_2043.heic downloaded"),
+        ];
+        foreach (var alert in burst)
         {
-            Actions = [convert],
-        });
-        _bus.Publish(new CoveEvent(JobEventTypes.Completed, TestSource, AlertPriority.JobCompleted, "Saved Essay.pdf"));
-        _bus.Publish(new CoveEvent(CoveEventTypes.MicStateChanged, TestSource, AlertPriority.MicInUse, "Mic on · Discord"));
+            _bus.Publish(alert);
+        }
     }
+
+    // The alert queue counts a finished job's files from its result, so a test one needs a result too.
+    private static CoveEvent TestSave(string fileName) =>
+        new(
+            JobEventTypes.Completed,
+            TestSource,
+            AlertPriority.JobCompleted,
+            $"Saved {fileName}",
+            new JobResult(Guid.NewGuid(), true, [fileName], null, null, null));
 
     private static void RunAfter(TimeSpan delay, Action action)
     {
