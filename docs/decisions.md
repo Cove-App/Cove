@@ -2,6 +2,9 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-27 — A more important alert takes over the pill at once, and the one it replaced comes back afterwards — Qadeer (Lead)
+- 2026-12-27 — The alert queue words merged alerts itself ("3 files downloaded", "Saved 4 files", "2 timers done"; for songs and the mic only the newest shows) and gives counted ones no button; failures never merge, nor does a job that couldn't convert every file — Qadeer (Lead)
+- 2026-12-27 — The Files module no longer groups downloads itself: each publishes its alert straight away and the alert queue merges them — Qadeer (Lead)
 - 2026-12-27 — ffmpeg isn't committed: tools/get-ffmpeg.ps1 downloads one pinned GPL build (BtbN month-end build, hash-checked; GPL for libx264) into the git-ignored tools/ffmpeg/ — team
 - 2026-12-27 — Copied files are offered in the Files panel's drop zone ("Paste 2 copied files", Ctrl+V), not loaded by themselves; `IFileSource` returns only the Explorer selection — Qadeer (Lead)
 - 2026-12-27 — Files actions the engine can't do yet are greyed out or say "Can't convert", and are switched on in one place (`App.CanDo`) as each card lands — Qadeer (Lead)

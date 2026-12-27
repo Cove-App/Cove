@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using Cove.Core.Contracts;
 using Cove.Core.Events;
+using Cove.Files.Jobs;
+using Cove.Tests.Files.Jobs;
 using Serilog;
 using Serilog.Core;
 using Serilog.Events;
@@ -47,7 +49,7 @@ public sealed class AlertQueueTests : IDisposable
     }
 
     [Fact]
-    public void ThreeAlertsInARow_ShowOneAfterAnother_InArrivalOrder()
+    public void EquallyImportantAlerts_ShowOneAfterAnother_InArrivalOrder()
     {
         Publish("First");
         Publish("Second");
@@ -268,17 +270,305 @@ public sealed class AlertQueueTests : IDisposable
     [Fact]
     public void AlertsWaitingBehindOneAPanelCutOff_AreHeldToo_AndOnlyTheMostImportantShows()
     {
-        Publish("Song", AlertPriority.SongChanged);
         Publish("Saved photo.jpg", AlertPriority.JobCompleted);
+        Publish("Song", AlertPriority.SongChanged);
         _pill.OpenPanel();
         Publish("Couldn't finish clip.mp4", AlertPriority.JobFailed);
 
-        // Before the song's time runs out.
+        // Before the first one's time runs out.
         _pill.ClosePanel();
 
-        Assert.Equal(new[] { "show Song", "show Couldn't finish clip.mp4" }, _pill.Calls);
+        Assert.Equal(new[] { "show Saved photo.jpg", "show Couldn't finish clip.mp4" }, _pill.Calls);
         Wait(AlertQueue.ShowTime);
         Assert.Equal("hide", _pill.Calls[^1]);
+    }
+
+    // The card's done-when: ten mixed alerts at once, in priority order, with duplicates merged.
+    [Fact]
+    public void BurstOfTenMixedAlerts_ShowsInPriorityOrder_WithDuplicatesMerged()
+    {
+        _bus.Publish(Song("Low Tide · Marlow Bay"));
+        _bus.Publish(Download("a.zip"));
+        _bus.Publish(Saved("one.jpg"));
+        _bus.Publish(Download("b.zip"));
+        _bus.Publish(Mic("Mic on · Discord"));
+        _bus.Publish(Song("Night Drive · Marlow Bay"));
+        _bus.Publish(Failure("Couldn't convert Essay.docx"));
+        _bus.Publish(Saved("two.jpg"));
+        _bus.Publish(TimerDone("Focus done"));
+        _bus.Publish(Download("c.zip"));
+        _ui.RunAll();
+
+        // Everything is in by now. The mic, the most important, is on screen; the rest follow it.
+        Assert.Equal("show Mic on · Discord", _pill.Calls[^1]);
+        _pill.Calls.Clear();
+        for (var i = 0; i < 6; i++)
+        {
+            Wait(AlertQueue.ShowTime);
+        }
+
+        Assert.Equal(
+            new[]
+            {
+                "show Focus done",
+                "show Couldn't convert Essay.docx",
+                "show Saved 2 files",
+                "show 3 files downloaded",
+                "show Night Drive · Marlow Bay",
+                "hide",
+            },
+            _pill.Calls);
+    }
+
+    [Fact]
+    public void MoreImportantAlert_TakesOverAtOnce_AndTheOtherComesBackForItsFullTime()
+    {
+        Publish("Song", AlertPriority.SongChanged);
+        Wait(TimeSpan.FromSeconds(3));
+        Publish("Focus done", AlertPriority.TimerFinished);
+        Assert.Equal(new[] { "show Song", "show Focus done" }, _pill.Calls);
+
+        Wait(AlertQueue.ShowTime);
+        Assert.Equal("show Song", _pill.Calls[^1]);
+
+        Wait(AlertQueue.ShowTime - TimeSpan.FromMilliseconds(1));
+        Assert.Equal("show Song", _pill.Calls[^1]);
+
+        Wait(TimeSpan.FromMilliseconds(1));
+        Assert.Equal("hide", _pill.Calls[^1]);
+    }
+
+    [Fact]
+    public void AlertThatWasReplaced_ComesBackBeforeEquallyImportantOnesThatArrivedLater()
+    {
+        Publish("First", AlertPriority.JobCompleted);
+        Publish("Second", AlertPriority.JobCompleted);
+        Publish("Focus done", AlertPriority.TimerFinished);
+        _pill.Calls.Clear();
+
+        Wait(AlertQueue.ShowTime);
+        Wait(AlertQueue.ShowTime);
+
+        Assert.Equal(new[] { "show First", "show Second" }, _pill.Calls);
+    }
+
+    [Fact]
+    public void MoreImportantAlert_WaitsWhileAButtonsActionRuns()
+    {
+        // On the UI thread, as in the app, so the action's continuation comes back to it.
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(_ui);
+        try
+        {
+            var finish = new TaskCompletionSource();
+            var upload = new CoveAction("Upload", () => finish.Task);
+            Publish("Saved clip.mp4", upload);
+            _pill.Click(upload);
+
+            Publish("Focus done", AlertPriority.TimerFinished);
+            Assert.Equal("show Saved clip.mp4", _pill.Calls[^1]);
+
+            finish.SetResult();
+            _ui.RunAll();
+            Assert.Equal(new[] { "show Saved clip.mp4", "show Focus done" }, _pill.Calls);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    [Fact]
+    public void DownloadsCloseTogether_ShareTheAlertOnScreen_WhichLosesItsButtonAndStartsItsTimeAgain()
+    {
+        var convert = new CoveAction("Convert", () => Task.CompletedTask);
+        Publish(Download("a.heic") with { Actions = [convert] });
+        Wait(TimeSpan.FromSeconds(3));
+        Publish(Download("b.heic") with { Actions = [convert] });
+
+        Assert.Equal(new[] { "show a.heic downloaded", "show 2 files downloaded" }, _pill.Calls);
+        Assert.Empty(_pill.LastAlert!.Actions); // a button belongs to one file
+
+        Wait(AlertQueue.ShowTime - TimeSpan.FromMilliseconds(1));
+        Assert.DoesNotContain("hide", _pill.Calls);
+        Wait(TimeSpan.FromMilliseconds(1));
+        Assert.Equal("hide", _pill.Calls[^1]);
+    }
+
+    [Fact]
+    public void SteadyDownloads_StartANewAlert_FiveSecondsAfterTheFirst()
+    {
+        // At 0, 2, 4 and 6 s: the last one is too late for the first alert, though it's still showing.
+        foreach (var name in new[] { "a.zip", "b.zip", "c.zip", "d.zip" })
+        {
+            Publish(Download(name));
+            Wait(TimeSpan.FromSeconds(2));
+        }
+
+        Assert.Equal(
+            new[]
+            {
+                "show a.zip downloaded",
+                "show 2 files downloaded",
+                "show 3 files downloaded",
+                "show d.zip downloaded",
+            },
+            _pill.Calls);
+    }
+
+    [Fact]
+    public void DownloadAfterTheAlertHasGone_GetsItsOwn()
+    {
+        Publish(Download("a.zip"));
+        Wait(AlertQueue.ShowTime);
+        Publish(Download("b.zip")); // within five seconds, but there's nothing left to add it to
+
+        Assert.Equal(new[] { "show a.zip downloaded", "hide", "show b.zip downloaded" }, _pill.Calls);
+    }
+
+    [Fact]
+    public void DownloadWhileTheAlertsButtonIsAtWork_GetsItsOwnAlertAfterwards()
+    {
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(_ui);
+        try
+        {
+            var finish = new TaskCompletionSource();
+            var convert = new CoveAction("Convert", () => finish.Task);
+            Publish(Download("a.heic") with { Actions = [convert] });
+            _pill.Click(convert);
+
+            Publish(Download("b.heic"));
+            Assert.Equal(new[] { "show a.heic downloaded" }, _pill.Calls);
+
+            finish.SetResult();
+            _ui.RunAll();
+            Assert.Equal("show b.heic downloaded", _pill.Calls[^1]);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    [Fact]
+    public void DownloadsWhileAPanelIsOpen_ShareTheAlertThatShowsWhenItCloses()
+    {
+        _pill.OpenPanel();
+        Publish(Download("a.zip"));
+        Publish(Download("b.zip"));
+
+        _pill.ClosePanel();
+
+        Assert.Equal(new[] { "show 2 files downloaded" }, _pill.Calls);
+    }
+
+    [Fact]
+    public void DownloadsAfterAPanelCoveredTheAlert_AreCountedWithoutTheOneAlreadySeen()
+    {
+        Publish(Download("a.zip"));
+        _pill.OpenPanel();
+        Publish(Download("b.zip"));
+        Publish(Download("c.zip"));
+
+        _pill.ClosePanel();
+
+        Assert.Equal(new[] { "show a.zip downloaded", "show 2 files downloaded" }, _pill.Calls);
+    }
+
+    [Fact]
+    public void ScreenshotAlert_IsNotCountedAsADownload()
+    {
+        Publish(Download("a.zip"));
+        Publish(new CoveEvent(CoveEventTypes.FileArrived, "test", AlertPriority.ScreenshotSaved, "Screenshot saved"));
+        Wait(AlertQueue.ShowTime);
+
+        Assert.Equal(new[] { "show a.zip downloaded", "show Screenshot saved" }, _pill.Calls);
+    }
+
+    [Fact]
+    public void FinishedJobs_ShareOneAlert_ThatCountsTheirFiles()
+    {
+        Publish(Saved("one.jpg"));
+        Publish(Saved("two.jpg", "three.jpg", "four.jpg"));
+
+        Assert.Equal(new[] { "show Saved one.jpg", "show Saved 4 files" }, _pill.Calls);
+    }
+
+    [Fact]
+    public void JobThatCouldntConvertEveryFile_KeepsItsOwnAlert()
+    {
+        var partly = Saved("one.jpg", "two.jpg") with { Message = "Saved 2 files. Couldn't convert notes.png" };
+        Publish(Saved("photo.jpg"));
+        Publish(partly);
+        Wait(AlertQueue.ShowTime);
+
+        Assert.Equal(new[] { "show Saved photo.jpg", "show Saved 2 files. Couldn't convert notes.png" }, _pill.Calls);
+    }
+
+    // The queue recognises a plain "Saved ..." by its wording, so the two have to stay the same.
+    [Fact]
+    public async Task FinishedJobsFromTheRealJobService_AreMerged()
+    {
+        var jobEvents = new RecordingEventBus();
+        var service = new JobService(jobEvents, [new FakeJobRunner { StepDelay = TimeSpan.Zero }]);
+        using var ended = new CountdownEvent(2);
+        jobEvents.Subscribe(JobEventTypes.Completed, _ => ended.Signal());
+        service.Start(new Job(JobKind.Convert, [@"C:\Test\one.heic"], new Dictionary<string, string>()));
+        service.Start(new Job(JobKind.Convert, [@"C:\Test\two.heic"], new Dictionary<string, string>()));
+        Assert.True(await Task.Run(() => ended.Wait(TimeSpan.FromSeconds(10))));
+
+        foreach (var completed in jobEvents.Events.Where(e => e.Type == JobEventTypes.Completed))
+        {
+            Publish(completed);
+        }
+
+        Assert.Equal("show Saved 2 files", _pill.Calls[^1]);
+    }
+
+    [Fact]
+    public void Failures_AreNeverMerged_SoEachKeepsItsButton()
+    {
+        var retry = new CoveAction("Retry", () => Task.CompletedTask);
+        Publish(Failure("Couldn't convert a.png") with { Actions = [retry] });
+        Publish(Failure("Couldn't convert b.png") with { Actions = [retry] });
+        Wait(AlertQueue.ShowTime);
+
+        Assert.Equal(new[] { "show Couldn't convert a.png", "show Couldn't convert b.png" }, _pill.Calls);
+        Assert.Single(_pill.LastAlert!.Actions);
+    }
+
+    [Fact]
+    public void TimersCloseTogether_ShareOneAlert()
+    {
+        Publish(TimerDone("Focus done"));
+        Publish(TimerDone("Tea done"));
+
+        Assert.Equal("show 2 timers done", _pill.Calls[^1]);
+    }
+
+    [Fact]
+    public void SkippingThroughSongs_ShowsOnlyTheNewest_WithItsButton()
+    {
+        var open = new CoveAction("Open", () => Task.CompletedTask);
+        Publish("Saved photo.jpg", AlertPriority.JobCompleted);
+        Publish(Song("Low Tide · Marlow Bay"));
+        Publish(Song("Night Drive · Marlow Bay") with { Actions = [open] });
+        Wait(AlertQueue.ShowTime);
+        Assert.Same(open, Assert.Single(_pill.LastAlert!.Actions));
+        Wait(AlertQueue.ShowTime);
+
+        Assert.Equal(new[] { "show Saved photo.jpg", "show Night Drive · Marlow Bay", "hide" }, _pill.Calls);
+    }
+
+    [Fact]
+    public void MicInUse_AndMicMuted_AreDifferentAlerts()
+    {
+        Publish(Mic("Mic on · Discord"));
+        Publish(new CoveEvent(CoveEventTypes.MicStateChanged, "test", AlertPriority.MicMuteChanged, "Mic muted"));
+        Wait(AlertQueue.ShowTime);
+
+        Assert.Equal(new[] { "show Mic on · Discord", "show Mic muted" }, _pill.Calls);
     }
 
     [Fact]
@@ -304,11 +594,36 @@ public sealed class AlertQueueTests : IDisposable
         Assert.Equal(new[] { "show First" }, _pill.Calls);
     }
 
+    // A type of its own, so these are never merged.
     private void Publish(string message, params CoveAction[] actions) =>
-        Publish(new CoveEvent(CoveEventTypes.FileArrived, "test", AlertPriority.DownloadFinished, message) { Actions = actions });
+        Publish(new CoveEvent("test.alert", "test", AlertPriority.DownloadFinished, message) { Actions = actions });
 
     private void Publish(string message, AlertPriority priority) =>
         Publish(new CoveEvent("test.alert", "test", priority, message));
+
+    // The kinds of alert the queue knows how to merge.
+    private static CoveEvent Download(string name) =>
+        new(CoveEventTypes.FileArrived, "test", AlertPriority.DownloadFinished, $"{name} downloaded");
+
+    private static CoveEvent Saved(params string[] names) =>
+        new(
+            JobEventTypes.Completed,
+            "test",
+            AlertPriority.JobCompleted,
+            names.Length == 1 ? $"Saved {names[0]}" : $"Saved {names.Length} files",
+            new JobResult(Guid.NewGuid(), true, names.Select(name => $@"C:\Test\{name}").ToList(), null, null, null));
+
+    private static CoveEvent TimerDone(string message) =>
+        new(CoveEventTypes.TimerFinished, "test", AlertPriority.TimerFinished, message);
+
+    private static CoveEvent Song(string message) =>
+        new(CoveEventTypes.SongChanged, "test", AlertPriority.SongChanged, message);
+
+    private static CoveEvent Mic(string message) =>
+        new(CoveEventTypes.MicStateChanged, "test", AlertPriority.MicInUse, message);
+
+    private static CoveEvent Failure(string message) =>
+        new(JobEventTypes.Failed, "test", AlertPriority.JobFailed, message);
 
     private void Publish(CoveEvent coveEvent)
     {
@@ -337,6 +652,8 @@ public sealed class AlertQueueTests : IDisposable
 
         public List<string> Calls { get; } = new();
 
+        public CoveEvent? LastAlert { get; private set; }
+
         public bool ShowAlert(CoveEvent alert)
         {
             if (_panelOpen)
@@ -345,6 +662,7 @@ public sealed class AlertQueueTests : IDisposable
             }
 
             Calls.Add($"show {alert.Message}");
+            LastAlert = alert;
             _alertShowing = true;
             return true;
         }
