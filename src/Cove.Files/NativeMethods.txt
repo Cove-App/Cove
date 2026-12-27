@@ -1,0 +1,8 @@
+// Win32 functions and interfaces CsWin32 generates for Cove.Files (see CLAUDE.md 7 and 10.5).
+// Explorer selection (Sources/ShellExplorerSelection.cs): which window is in front, is it Explorer
+// or the desktop, and which Windows 11 tab is active.
+GetForegroundWindow
+GetClassName
+FindWindowEx
+IServiceProvider
+IOleWindow
