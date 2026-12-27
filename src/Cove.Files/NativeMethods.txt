@@ -6,3 +6,9 @@ GetClassName
 FindWindowEx
 IServiceProvider
 IOleWindow
+// Friendly failure messages (Jobs/WindowsFileLocks.cs): which app has a file open (Restart Manager).
+RmStartSession
+RmRegisterResources
+RmGetList
+RmEndSession
+CCH_RM_SESSION_KEY
