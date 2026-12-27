@@ -103,7 +103,10 @@ public partial class App : Application
         _alertQueue = new AlertQueue(_bus, _pillController, uiThread);
 
         // The file engine. After the alert queue, which has to hear first that a job ended (RunningJobs).
-        _runningJobs = new RunningJobs(new JobService(_bus, CreateJobRunners()), _bus, _pillController);
+        // A failed job's Retry goes through RunningJobs too, so the new try shows on the pill, can be
+        // cancelled, and stops when Cove quits.
+        var jobs = new JobService(_bus, CreateJobRunners(), retry: job => _runningJobs?.Start([job]));
+        _runningJobs = new RunningJobs(jobs, _bus, _pillController);
 
         // Modules start from their saved on/off switches, once the pill and the alert queue can
         // take their events. One that fails is switched off and logged; the rest carry on (C-03).
