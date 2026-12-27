@@ -2,6 +2,10 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-27 — A drop adds at most 1,000 files, so dropping something like a whole drive can't swamp the panel — Muhammad (File engine)
+- 2026-12-27 — A dropped folder adds only the files directly inside it unless the "include subfolders" setting is on (off by default) — Muhammad (File engine)
+- 2026-12-27 — Drops skip shortcuts (.lnk, .url) and files or subfolders marked Hidden or System, as Explorer does — Muhammad (File engine)
+- 2026-12-27 — Explorer selection skips selected folders (files only) for now; revisit now that F-08 can expand folders — Muhammad (File engine)
 - 2026-12-25 — The Files panel follows the design's three steps (actions, drop zone, files), not card C-09's single panel — Qadeer (Lead)
 - 2026-12-25 — Convert has a row of format buttons per kind of file, not a drop-down per file — Qadeer (Lead)
 - 2026-12-25 — The Files panel has no pin button until C-16 and no "More" action, since its tools are version 1.1 — Qadeer (Lead)

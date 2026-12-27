@@ -8,7 +8,11 @@ namespace Cove.UI.Files;
 /// </summary>
 /// <param name="run">Starts the jobs the user asked for. TODO(C-10): the job service.</param>
 /// <param name="readSize">Reads a file's size. Leave it out for real files.</param>
-public sealed class FilesPanel(Action<IReadOnlyList<Job>> run, Func<string, long?>? readSize = null) : IPanel
+/// <param name="expandDrop">Turns dropped files and folders into the files to add (F-08).</param>
+public sealed class FilesPanel(
+    Action<IReadOnlyList<Job>> run,
+    Func<string, long?>? readSize = null,
+    Func<IReadOnlyList<string>, IReadOnlyList<string>>? expandDrop = null) : IPanel
 {
     /// <summary>The panel's id, for <see cref="IPanelHost.OpenPanel"/>.</summary>
     public const string PanelId = "files";
@@ -28,7 +32,7 @@ public sealed class FilesPanel(Action<IReadOnlyList<Job>> run, Func<string, long
 
     public object CreateView()
     {
-        _open = new FilesPanelViewModel(run, readSize);
+        _open = new FilesPanelViewModel(run, readSize, expandDrop);
         return new FilesPanelView { DataContext = _open };
     }
 
