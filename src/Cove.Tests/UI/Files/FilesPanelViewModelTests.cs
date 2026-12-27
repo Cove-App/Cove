@@ -1,5 +1,6 @@
 using System.Globalization;
 using Cove.Core.Contracts;
+using Cove.Files.Convert;
 using Cove.UI.Files;
 
 namespace Cove.Tests.UI.Files;
@@ -316,6 +317,36 @@ public sealed class FilesPanelViewModelTests
 
         Assert.Equal("Can't convert", Details()[2]);
         Assert.Equal(new[] { $"Convert format=jpg {Heic}", $"Convert format=gif {Clip}" }, Run());
+    }
+
+    // The panel can't choose which part yet, so it says which part it takes.
+    [Fact]
+    public async Task AVideoThatBecomesAGif_SaysOnlyItsStartIsUsed()
+    {
+        await AddAsync(Heic, Clip);
+        _panel.ChooseActionCommand.Execute(JobKind.Convert);
+        Assert.Equal(new[] { "3.0 MB", "60.0 MB" }, Details());
+
+        Pick("GIF");
+        Assert.Equal(new[] { "3.0 MB", "60.0 MB · first 10 s" }, Details());
+
+        Pick("MP3");
+        Assert.Equal(new[] { "3.0 MB", "60.0 MB" }, Details());
+    }
+
+    // Modules can't reference each other, so the panel repeats these; the tests see both.
+    [Fact]
+    public void WhatThePanelSaysAboutVideoAndAudio_IsWhatTheEngineDoes()
+    {
+        Assert.Equal(MediaArguments.DefaultGifSeconds, FilesPanelViewModel.GifSeconds);
+
+        string[] extensions = ["mp4", "mov", "mkv", "avi", "webm", "mp3", "wav", "m4a", "flac", "ogg"];
+        foreach (var extension in extensions)
+        {
+            var formats = FileActions.FormatsFor(FileActions.KindOf($"clip.{extension}"));
+            Assert.NotEmpty(formats);
+            Assert.All(formats, choice => Assert.True(MediaArguments.Supports($"clip.{extension}", choice.Format), $"{extension} to {choice.Format}"));
+        }
     }
 
     [Fact]

@@ -113,6 +113,25 @@ public sealed class JobServiceTests
     }
 
     [Fact]
+    public async Task Retry_IsLeftToTheApp_WhenItWantsToKnowAboutTheNewJob()
+    {
+        var bus = new RecordingEventBus();
+        var runner = new FakeJobRunner { ShouldFail = true };
+        var retried = new List<Job>();
+        var service = new JobService(bus, [runner], new FailureExplainer(), _ => { }, retried.Add);
+        Task ended = WaitForEndedJobsAsync(bus, 1);
+        var job = FakeJob(1);
+        service.Start(job);
+        await ended;
+        var failed = Assert.Single(bus.Events, e => e.Type == JobEventTypes.Failed);
+
+        await failed.Actions.Single(a => a.Label == "Retry").InvokeAsync();
+
+        Assert.Same(job, Assert.Single(retried));
+        Assert.Equal(1, runner.StartedCount); // the service didn't start it as well
+    }
+
+    [Fact]
     public async Task CopyDetails_CopiesTheTechnicalError_AndSaysSo()
     {
         var bus = new RecordingEventBus();

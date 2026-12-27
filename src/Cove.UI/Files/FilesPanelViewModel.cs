@@ -23,6 +23,12 @@ public sealed partial class FilesPanelViewModel : ObservableObject, IDisposable
     /// <summary>A job's option for the size to compress under, in MB, as <see cref="Job.Options"/> documents it.</summary>
     public const string TargetMbOption = "targetMb";
 
+    /// <summary>
+    /// How much of a video becomes a GIF, in seconds: what the engine does when a job doesn't say
+    /// (Cove.Files' MediaArguments), since the panel has no way to choose yet. Change both together.
+    /// </summary>
+    public const int GifSeconds = 10;
+
     // The engine aims about 5% under the target, to be sure it fits (CLAUDE.md 11.3).
     private const double ExpectedShareOfTarget = 0.95;
 
@@ -269,7 +275,8 @@ public sealed partial class FilesPanelViewModel : ObservableObject, IDisposable
             : null;
     }
 
-    // "3.2 MB", or what Compress should make of it: "61.4 MB → about 9.5 MB".
+    // "3.2 MB", or what Compress should make of it: "61.4 MB → about 9.5 MB". A video that becomes a GIF
+    // also says that only its start is used: "61.4 MB · first 10 s" (Lead, 2026-12-27).
     private string SizeText(FileItem file)
     {
         if (file.Size is not { } size)
@@ -277,9 +284,13 @@ public sealed partial class FilesPanelViewModel : ObservableObject, IDisposable
             return string.Empty;
         }
 
-        return Action == JobKind.Compress && TargetBytes is { } target
-            ? $"{FileSizes.Format(size)} → about {FileSizes.Format(target * ExpectedShareOfTarget)}"
-            : FileSizes.Format(size);
+        if (Action == JobKind.Compress && TargetBytes is { } target)
+        {
+            return $"{FileSizes.Format(size)} → about {FileSizes.Format(target * ExpectedShareOfTarget)}";
+        }
+
+        var becomesGif = Action == JobKind.Convert && file.Kind == FileKind.Video && Convert.FormatFor(file.Kind)?.Format == "gif";
+        return becomesGif ? $"{FileSizes.Format(size)} · first {GifSeconds} s" : FileSizes.Format(size);
     }
 
     private double? TargetBytes => Compress.TargetMb * FileSizes.BytesPerMegabyte;

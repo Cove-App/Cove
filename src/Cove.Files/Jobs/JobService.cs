@@ -29,10 +29,17 @@ public sealed class JobService : IJobService
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _jobs = new();
     private readonly FailureExplainer _explainer;
     private readonly Action<string> _copyText;
+    private readonly Action<Job> _retry;
 
     /// <summary>Creates the service, explaining failures with Windows' help and copying to the real clipboard.</summary>
-    public JobService(IEventBus bus, IEnumerable<IJobRunner> runners)
-        : this(bus, runners, new FailureExplainer(), Clipboard.SetText)
+    /// <param name="bus">Where job events are published.</param>
+    /// <param name="runners">One runner per kind of job.</param>
+    /// <param name="retry">
+    /// What a failure's Retry button does with the job, called on the UI thread. The app passes its own, so
+    /// it knows about the new job and can show and cancel it. Left out, Retry just starts the job again.
+    /// </param>
+    public JobService(IEventBus bus, IEnumerable<IJobRunner> runners, Action<Job>? retry = null)
+        : this(bus, runners, new FailureExplainer(), Clipboard.SetText, retry)
     {
     }
 
@@ -41,7 +48,13 @@ public sealed class JobService : IJobService
     /// <param name="runners">One runner per kind of job.</param>
     /// <param name="explainer">Turns a failure into a plain message.</param>
     /// <param name="copyText">Puts text on the clipboard; called on the UI thread.</param>
-    public JobService(IEventBus bus, IEnumerable<IJobRunner> runners, FailureExplainer explainer, Action<string> copyText)
+    /// <param name="retry">What Retry does with the job. Left out, it just starts the job again.</param>
+    public JobService(
+        IEventBus bus,
+        IEnumerable<IJobRunner> runners,
+        FailureExplainer explainer,
+        Action<string> copyText,
+        Action<Job>? retry = null)
     {
         ArgumentNullException.ThrowIfNull(bus);
         ArgumentNullException.ThrowIfNull(runners);
@@ -51,6 +64,7 @@ public sealed class JobService : IJobService
         _runners = runners.ToDictionary(runner => runner.Kind);
         _explainer = explainer;
         _copyText = copyText;
+        _retry = retry ?? (job => Start(job));
     }
 
     /// <inheritdoc />
@@ -145,7 +159,7 @@ public sealed class JobService : IJobService
         var result = new JobResult(jobId, false, [], null, null, message);
         var retry = new CoveAction("Retry", () =>
         {
-            Start(job);
+            _retry(job);
             return Task.CompletedTask;
         });
         var copyDetails = new CoveAction("Copy details", () =>

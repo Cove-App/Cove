@@ -2,6 +2,8 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-27 — Converting a video to GIF takes its first 10 s until the Files panel can choose a start and end, and the file's row says so — Qadeer (Lead)
+- 2026-12-27 — On a PC without ffmpeg, the Files panel says "Can't convert" for video and audio instead of failing each time — Qadeer (Lead)
 - 2026-12-27 — Copied files are read with the Win32 clipboard functions, not WPF's Clipboard, so a busy clipboard never freezes Cove: 3 tries, 50 ms apart, then no paste link — Muhammad (File engine)
 - 2026-12-27 — The drop zone's only clipboard reader is the File engine's live listener (C-10's re-check-on-return reader is removed); it runs only while the drop zone shows — Muhammad (File engine)
 - 2026-12-27 — While the mouse is on an alert its countdown pauses and nothing replaces it or merges into it; a mouse already lying there when it appears counts only once it moves — Qadeer (Lead)

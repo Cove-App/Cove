@@ -103,7 +103,10 @@ public partial class App : Application
         _alertQueue = new AlertQueue(_bus, _pillController, uiThread);
 
         // The file engine. After the alert queue, which has to hear first that a job ended (RunningJobs).
-        _runningJobs = new RunningJobs(new JobService(_bus, CreateJobRunners()), _bus, _pillController);
+        // A failed job's Retry goes through RunningJobs too, so the new try shows on the pill, can be
+        // cancelled, and stops when Cove quits.
+        var jobs = new JobService(_bus, CreateJobRunners(), retry: job => _runningJobs?.Start([job]));
+        _runningJobs = new RunningJobs(jobs, _bus, _pillController);
 
         // Modules start from their saved on/off switches, once the pill and the alert queue can
         // take their events. One that fails is switched off and logged; the rest carry on (C-03).
@@ -174,10 +177,28 @@ public partial class App : Application
 
     // What the file engine can do so far. A card that adds an action adds its runner here (and in
     // Cove.Cli), and switches it on in the Files panel in CanDo, just below.
-    private static IJobRunner[] CreateJobRunners() => [new ConvertJobRunner([new ImageConverter()])];
+    private static IJobRunner[] CreateJobRunners() => [new ConvertJobRunner([new ImageConverter(), new MediaConverter()])];
+
+    // Without ffmpeg every video would fail, and Retry could never help, so the panel doesn't offer them.
+    // Looked up once: the panel asks about every file, each time something changes.
+    private static readonly Lazy<bool> HasFfmpeg = new(() =>
+    {
+        var found = FfmpegLocator.Find() is not null;
+        if (!found)
+        {
+            Log.Warning("ffmpeg wasn't found, so video and audio can't be converted (see tools/README.md)");
+        }
+
+        return found;
+    });
 
     // Everything else is greyed out in the panel, or says "Can't convert".
-    private static bool CanDo(JobKind action, FileKind kind) => (action, kind) is (JobKind.Convert, FileKind.Photo);
+    private static bool CanDo(JobKind action, FileKind kind) => (action, kind) switch
+    {
+        (JobKind.Convert, FileKind.Photo) => true,
+        (JobKind.Convert, FileKind.Video or FileKind.Audio) => HasFfmpeg.Value,
+        _ => false,
+    };
 
     // async void: called once from OnStartup, so everything in it is caught and logged (CLAUDE.md 10.2).
     private static async void StartModules(ModuleLoader modules)

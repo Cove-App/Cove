@@ -120,6 +120,25 @@ public sealed class RunningJobsTests : IDisposable
     }
 
     [Fact]
+    public void ARetriedJob_TakesThePlaceOfItsFailedTry()
+    {
+        var photo = Convert("a.heic");
+        _running.Start([photo, Convert("clip.mp4")]);
+        Report(1, 40);
+        End(0, JobEventTypes.Failed);
+
+        _running.Start([photo]);
+
+        Assert.Equal("Converting 2 files", Shown.Label);
+        Assert.Equal(20, Shown.Percent); // the photo starts again; the video is where it was
+
+        End(1, JobEventTypes.Completed);
+        Assert.NotNull(_display.Shown); // the new try is still running
+        End(2, JobEventTypes.Completed);
+        Assert.Null(_display.Shown);
+    }
+
+    [Fact]
     public void JobsStartedAfterTheRestEnded_StartFromZero()
     {
         _running.Start([Convert("a.heic")]);
