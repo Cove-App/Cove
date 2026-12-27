@@ -2,6 +2,9 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-27 — A failed job's alert offers Retry and "Copy details", which copies the technical error for bug reports and confirms with an "Error details copied" alert; no details window — Muhammad (File engine)
+- 2026-12-27 — F-10's done-when is checked with a photo another app has locked, since .docx files can't be converted in v1.0; Retry inside the app waits for C-10 — Muhammad (File engine)
+- 2026-12-27 — Jobs where only some files failed keep their "Saved … Couldn't convert …" alert, without Retry, for now — Muhammad (File engine)
 - 2026-12-27 — A drop adds at most 1,000 files, so dropping something like a whole drive can't swamp the panel — Muhammad (File engine)
 - 2026-12-27 — A dropped folder adds only the files directly inside it unless the "include subfolders" setting is on (off by default) — Muhammad (File engine)
 - 2026-12-27 — Drops skip shortcuts (.lnk, .url) and files or subfolders marked Hidden or System, as Explorer does — Muhammad (File engine)
