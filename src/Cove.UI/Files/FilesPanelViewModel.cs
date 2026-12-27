@@ -28,6 +28,7 @@ public sealed partial class FilesPanelViewModel : ObservableObject
 
     private readonly Action<IReadOnlyList<Job>> _run;
     private readonly Func<string, long?> _readSize;
+    private readonly Func<IReadOnlyList<string>, IReadOnlyList<string>> _expandDrop;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Title))]
@@ -44,11 +45,19 @@ public sealed partial class FilesPanelViewModel : ObservableObject
 
     /// <param name="run">Starts the jobs the user asked for: more than one when kinds of files are mixed.</param>
     /// <param name="readSize">Reads a file's size, off the UI thread. Tests and fake files pass their own.</param>
-    public FilesPanelViewModel(Action<IReadOnlyList<Job>> run, Func<string, long?>? readSize = null)
+    /// <param name="expandDrop">
+    /// Turns dropped paths into the files to add, off the UI thread; the app passes the File engine's rules
+    /// (F-08). Left out, dropped files are kept and folders are left out.
+    /// </param>
+    public FilesPanelViewModel(
+        Action<IReadOnlyList<Job>> run,
+        Func<string, long?>? readSize = null,
+        Func<IReadOnlyList<string>, IReadOnlyList<string>>? expandDrop = null)
     {
         ArgumentNullException.ThrowIfNull(run);
         _run = run;
         _readSize = readSize ?? FileSizes.Read;
+        _expandDrop = expandDrop ?? (paths => paths.Where(File.Exists).ToList());
         Convert.Changed += (_, _) => Refresh();
         Compress.Changed += (_, _) => Refresh();
     }
@@ -129,10 +138,10 @@ public sealed partial class FilesPanelViewModel : ObservableObject
         Refresh();
     }
 
-    // TODO(F-08): a dropped folder adds the files inside it. Until then folders are left out.
+    // A dropped folder becomes the files inside it, by the File engine's rules (F-08).
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task AddDroppedFilesAsync(IReadOnlyList<string> paths) =>
-        await AddFilesAsync(await Task.Run(() => paths.Where(File.Exists).ToList()));
+        await AddFilesAsync(await Task.Run(() => _expandDrop(paths)));
 
     // Takes the file off the list only; the file itself is never touched.
     [RelayCommand]

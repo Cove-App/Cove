@@ -15,6 +15,7 @@ using Wpf.Ui.Appearance;
 #if DEBUG
 using System.Windows.Input;
 using Cove.App.Fakes;
+using Cove.Files.Sources;
 using Cove.UI.DevTools;
 using Cove.UI.Files;
 using Cove.UI.Kit.Gallery;
@@ -208,11 +209,17 @@ public partial class App : Application
     private IPanel[] CreatePanels()
     {
 #if DEBUG
-        return [new FilesPanel(DescribeJobs, SampleFiles.ReadSize), new KitPanel()];
+        return [new FilesPanel(DescribeJobs, SampleFiles.ReadSize, ExpandDrop), new KitPanel()];
 #else
         return [];
 #endif
     }
+
+#if DEBUG
+    // F-08: a dropped folder adds its files. The setting is read at each drop, so a change applies at once.
+    private IReadOnlyList<string> ExpandDrop(IReadOnlyList<string> paths) =>
+        DroppedFiles.Expand(paths, _settings?.Get<FilesSettings>(FilesSettings.SectionId).IncludeSubfolders ?? false);
+#endif
 
 #if DEBUG
     // TODO(C-12): remove the test alerts once real modules and the Menu show the pill. The delay

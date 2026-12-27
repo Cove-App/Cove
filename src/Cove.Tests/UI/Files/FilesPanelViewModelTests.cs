@@ -116,6 +116,22 @@ public sealed class FilesPanelViewModelTests
     }
 
     [Fact]
+    public async Task ADrop_IsTurnedIntoFiles_ByTheExpanderTheAppGives()
+    {
+        IReadOnlyList<string>? dropped = null;
+        var panel = new FilesPanelViewModel(_runs.Add, path => _sizes.GetValueOrDefault(path), paths =>
+        {
+            dropped = paths;
+            return [Heic, Jpg];
+        });
+
+        await panel.AddDroppedFilesCommand.ExecuteAsync(new[] { @"C:\Photos" });
+
+        Assert.Equal(new[] { @"C:\Photos" }, dropped);
+        Assert.Equal(new[] { "IMG_2041.heic", "IMG_2042.jpg" }, panel.Files.Select(file => file.Name));
+    }
+
+    [Fact]
     public async Task ScreenReaders_GetTheNameAndTheDetails()
     {
         await AddAsync(Heic, @"Z:\gone.heic");
