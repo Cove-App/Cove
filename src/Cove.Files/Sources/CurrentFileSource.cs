@@ -12,7 +12,8 @@ namespace Cove.Files.Sources;
 /// </summary>
 /// <remarks>
 /// Selected folders are skipped, as are items that aren't files on disk, such as "This PC" or a file
-/// inside a zip (team decision, F-06). TODO(F-07): fall back to files copied in the last 2 minutes.
+/// inside a zip (team decision, F-06). Copied files aren't used here: the Files panel's drop zone offers
+/// them instead (<see cref="CopiedFiles"/>, team decision, F-07).
 /// </remarks>
 public sealed class CurrentFileSource : IFileSource
 {

@@ -241,7 +241,8 @@ public partial class App : Application
     // TODO(C-12): add the panels of switched-on modules, following them as modules turn on and off.
     private IPanel[] CreatePanels()
     {
-        var files = new FilesPanel(RunJobs, CanDo, ExpandDrop);
+        // F-07: the drop zone follows the clipboard live, only while it shows.
+        var files = new FilesPanel(RunJobs, CanDo, ExpandDrop, CopiedFiles.Watch);
 #if DEBUG
         return [files, new KitPanel()];
 #else

@@ -11,7 +11,8 @@ namespace Cove.UI.Files;
 /// <param name="expandDrop">Turns dropped or pasted files and folders into the files to add (F-08).</param>
 /// <param name="watchCopiedFiles">
 /// Reports the copied files and folders now and as they change, until disposed. It only runs while the
-/// drop zone is showing. Leave it out for the Windows clipboard; F-07 brings a livelier one.
+/// drop zone is showing. The app passes the File engine's clipboard listener (F-07); left out, no
+/// copied files are offered.
 /// </param>
 public sealed class FilesPanel(
     Action<IReadOnlyList<Job>> run,
@@ -37,7 +38,7 @@ public sealed class FilesPanel(
 
     public object CreateView()
     {
-        _open = new FilesPanelViewModel(run, null, expandDrop, canDo, watchCopiedFiles ?? ClipboardFiles.Watch);
+        _open = new FilesPanelViewModel(run, null, expandDrop, canDo, watchCopiedFiles);
         return new FilesPanelView { DataContext = _open };
     }
 

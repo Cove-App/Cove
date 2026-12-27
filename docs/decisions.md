@@ -2,6 +2,8 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-27 — Copied files are read with the Win32 clipboard functions, not WPF's Clipboard, so a busy clipboard never freezes Cove: 3 tries, 50 ms apart, then no paste link — Muhammad (File engine)
+- 2026-12-27 — The drop zone's only clipboard reader is the File engine's live listener (C-10's re-check-on-return reader is removed); it runs only while the drop zone shows — Muhammad (File engine)
 - 2026-12-27 — ffmpeg isn't committed: tools/get-ffmpeg.ps1 downloads one pinned GPL build (BtbN month-end build, hash-checked; GPL for libx264) into the git-ignored tools/ffmpeg/ — team
 - 2026-12-27 — Copied files are offered in the Files panel's drop zone ("Paste 2 copied files", Ctrl+V), not loaded by themselves; `IFileSource` returns only the Explorer selection — Qadeer (Lead)
 - 2026-12-27 — Files actions the engine can't do yet are greyed out or say "Can't convert", and are switched on in one place (`App.CanDo`) as each card lands — Qadeer (Lead)
