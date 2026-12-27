@@ -6,7 +6,10 @@ using Cove.Core.Events;
 using Cove.Core.Modules;
 using Cove.Core.Settings;
 using Cove.Files;
+using Cove.Files.Convert;
+using Cove.Files.Jobs;
 using Cove.SystemModules.Quiet;
+using Cove.UI.Files;
 using Cove.UI.Pill;
 using H.NotifyIcon;
 using Microsoft.Win32;
@@ -17,7 +20,6 @@ using System.Windows.Input;
 using Cove.App.Fakes;
 using Cove.Files.Sources;
 using Cove.UI.DevTools;
-using Cove.UI.Files;
 using Cove.UI.Kit.Gallery;
 #endif
 
@@ -34,6 +36,9 @@ public partial class App : Application
     // One log file per day; a week is enough for a bug report without filling the disk.
     private const int LogFilesToKeep = 7;
 
+    // Cancelling usually takes a moment; a job that hangs mustn't keep Cove from quitting.
+    private static readonly TimeSpan JobStopLimit = TimeSpan.FromSeconds(3);
+
     // Fields, not locals: both must live as long as the app. If the guard were garbage-collected,
     // its mutex would close and the next launch would wrongly think it was the first copy.
     private SingleInstanceGuard? _singleInstance;
@@ -42,6 +47,7 @@ public partial class App : Application
     private PillController? _pillController;
     private EventBus? _bus;
     private AlertQueue? _alertQueue;
+    private RunningJobs? _runningJobs;
     private JsonSettingsStore? _settings;
     private ModuleLoader? _modules;
     private bool _quitting;
@@ -95,6 +101,9 @@ public partial class App : Application
         _bus = new EventBus(uiThread);
         _alertQueue = new AlertQueue(_bus, _pillController, uiThread);
 
+        // The file engine. After the alert queue, which has to hear first that a job ended (RunningJobs).
+        _runningJobs = new RunningJobs(new JobService(_bus, CreateJobRunners()), _bus, _pillController);
+
         // Modules start from their saved on/off switches, once the pill and the alert queue can
         // take their events. One that fails is switched off and logged; the rest carry on (C-03).
         _settings = new JsonSettingsStore(JsonSettingsStore.DefaultFilePath, _bus);
@@ -131,6 +140,7 @@ public partial class App : Application
 
         // Stop alerts first, then close an open panel, so its module hears OnClosed.
         _alertQueue?.Dispose();
+        _runningJobs?.Dispose();
         _pillController?.ClosePanel();
         _pill?.Close();
 
@@ -154,6 +164,9 @@ public partial class App : Application
     // Every module Cove runs. Now Playing (S-01) joins with its song alerts in S-06.
     private static IModule[] CreateModules(IEventBus bus) => [new FilesModule(bus), new QuietModule(bus)];
 
+    // What the file engine can do so far. A card that adds an action adds its runner here (and in Cove.Cli).
+    private static IJobRunner[] CreateJobRunners() => [new ConvertJobRunner([new ImageConverter()])];
+
     // async void: called once from OnStartup, so everything in it is caught and logged (CLAUDE.md 10.2).
     private static async void StartModules(ModuleLoader modules)
     {
@@ -168,8 +181,9 @@ public partial class App : Application
         }
     }
 
-    // Turns every module off first (each within the loader's time limit), so watchers, hooks and
-    // the mic are released before Cove exits. async void: an event handler, so all errors are caught.
+    // Cancels running jobs, so they delete their half-written files, then turns every module off (each
+    // within the loader's time limit), so watchers, hooks and the mic are released before Cove exits.
+    // async void: an event handler, so all errors are caught.
     private async void OnQuitClick(object sender, RoutedEventArgs e)
     {
         if (_quitting)
@@ -181,6 +195,11 @@ public partial class App : Application
         Log.Information("Quit chosen from the tray menu");
         try
         {
+            if (_runningJobs is not null)
+            {
+                await _runningJobs.StopAsync(JobStopLimit);
+            }
+
             if (_modules is not null)
             {
                 await _modules.StopAsync();
@@ -188,8 +207,8 @@ public partial class App : Application
         }
         catch (Exception ex)
         {
-            Log.Error("Turning modules off failed ({Error})", ex.GetType().Name);
-            Log.Debug(ex, "Module stop failure");
+            Log.Error("Stopping jobs or modules failed ({Error})", ex.GetType().Name);
+            Log.Debug(ex, "Stop failure");
         }
 
         Shutdown();
@@ -212,7 +231,7 @@ public partial class App : Application
     private IPanel[] CreatePanels()
     {
 #if DEBUG
-        return [new FilesPanel(DescribeJobs, SampleFiles.ReadSize, ExpandDrop), new KitPanel()];
+        return [new FilesPanel(RunJobs, SampleFiles.ReadSize, ExpandDrop), new KitPanel()];
 #else
         return [];
 #endif
@@ -261,20 +280,11 @@ public partial class App : Application
         _bus.Publish(new CoveEvent(CoveEventTypes.MicStateChanged, TestSource, AlertPriority.MicInUse, "Mic on · Discord"));
     }
 
-    // What the Files panel would do, as an alert: "Would convert 2 to jpg, 1 to webm". TODO(C-10): run it.
-    private void DescribeJobs(IReadOnlyList<Job> jobs)
+    // The panel shrinks into the progress pill: started first, progress is ready to take its place.
+    private void RunJobs(IReadOnlyList<Job> jobs)
     {
+        _runningJobs?.Start(jobs);
         _pillController?.ClosePanel();
-
-        var parts = jobs.Select(job =>
-        {
-            var count = job.InputFiles.Count;
-            return job.Options.TryGetValue(FilesPanelViewModel.FormatOption, out var format) ? $"{count} to {format}"
-                : job.Options.TryGetValue(FilesPanelViewModel.TargetMbOption, out var target) ? $"{count} to under {target} MB"
-                : count == 1 ? "1 file" : $"{count} files";
-        });
-        var message = $"Would {FileActions.NameOf(jobs[0].Kind).ToLowerInvariant()} {string.Join(", ", parts)}";
-        _bus?.Publish(new CoveEvent(JobEventTypes.Completed, TestSource, AlertPriority.JobCompleted, message));
     }
 
     // Ctrl+Alt+Shift+P opens the UI kit's panel for teammates to copy from, and Ctrl+Alt+Shift+D the

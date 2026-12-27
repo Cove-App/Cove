@@ -6,7 +6,7 @@ namespace Cove.UI.Files;
 /// The Files panel (SPEC.md §9): convert, compress, upload or copy text from files. Open it with a
 /// list of full paths to load those files, or with nothing to start empty.
 /// </summary>
-/// <param name="run">Starts the jobs the user asked for. TODO(C-10): the job service.</param>
+/// <param name="run">Starts the jobs the user asked for and closes the panel, as <see cref="RunningJobs"/> takes over.</param>
 /// <param name="readSize">Reads a file's size. Leave it out for real files.</param>
 /// <param name="expandDrop">Turns dropped files and folders into the files to add (F-08).</param>
 public sealed class FilesPanel(

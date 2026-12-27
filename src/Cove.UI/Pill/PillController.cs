@@ -30,7 +30,7 @@ namespace Cove.UI.Pill;
 /// running (CLAUDE.md 10.3). Use this class on the UI thread only, like the window it drives.
 /// </para>
 /// </remarks>
-public sealed class PillController : IPanelHost, IAlertDisplay
+public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
 {
     private readonly IPillView _view;
     private readonly ILogger? _logger;
@@ -149,10 +149,7 @@ public sealed class PillController : IPanelHost, IAlertDisplay
         }
     }
 
-    /// <summary>
-    /// Shows <paramref name="progress"/> without taking focus, until <see cref="HideProgress"/>. While an
-    /// alert or a panel is showing, it appears once that's gone.
-    /// </summary>
+    /// <inheritdoc />
     public void ShowProgress(PillProgress progress)
     {
         ArgumentNullException.ThrowIfNull(progress);
@@ -163,7 +160,7 @@ public sealed class PillController : IPanelHost, IAlertDisplay
         }
     }
 
-    /// <summary>The work ended. An alert saying how it went can already be showing in its place.</summary>
+    /// <inheritdoc />
     public void HideProgress()
     {
         _progress = null;
