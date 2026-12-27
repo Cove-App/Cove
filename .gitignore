@@ -480,3 +480,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Cove: ffmpeg is downloaded by tools/get-ffmpeg.ps1 and never committed (team decision, F-09)
+tools/ffmpeg/
