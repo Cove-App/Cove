@@ -2,6 +2,9 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-27 — Copied files are offered in the Files panel's drop zone ("Paste 2 copied files", Ctrl+V), not loaded by themselves; `IFileSource` returns only the Explorer selection — Qadeer (Lead)
+- 2026-12-27 — Files actions the engine can't do yet are greyed out or say "Can't convert", and are switched on in one place (`App.CanDo`) as each card lands — Qadeer (Lead)
+- 2026-12-27 — C-14's command bar gets a `cancel` command, the keyboard way to stop running jobs — Qadeer (Lead)
 - 2026-12-27 — A drop adds at most 1,000 files, so dropping something like a whole drive can't swamp the panel — Muhammad (File engine)
 - 2026-12-27 — A dropped folder adds only the files directly inside it unless the "include subfolders" setting is on (off by default) — Muhammad (File engine)
 - 2026-12-27 — Drops skip shortcuts (.lnk, .url) and files or subfolders marked Hidden or System, as Explorer does — Muhammad (File engine)

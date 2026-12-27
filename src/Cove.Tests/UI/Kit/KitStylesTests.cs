@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -116,7 +117,12 @@ public sealed class KitStylesTests
     {
         // File sizes come back on this thread's message loop, which never runs, so they stay unread.
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
-        var panel = new FilesPanel(_ => { }, _ => null);
+        // Copied files are made up, so the test never looks at the real clipboard.
+        var panel = new FilesPanel(_ => { }, (_, _) => true, watchCopiedFiles: report =>
+        {
+            report([@"C:\Photos\IMG_2050.heic", @"C:\Photos\IMG_2051.heic"]);
+            return new MemoryStream(); // something to dispose
+        });
         var view = (FrameworkElement)panel.CreateView();
         var viewModel = (FilesPanelViewModel)view.DataContext;
         Show();

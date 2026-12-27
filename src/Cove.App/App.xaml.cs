@@ -8,7 +8,9 @@ using Cove.Core.Settings;
 using Cove.Files;
 using Cove.Files.Convert;
 using Cove.Files.Jobs;
+using Cove.Files.Sources;
 using Cove.SystemModules.Quiet;
+using Cove.SystemModules.Shortcuts;
 using Cove.UI.Files;
 using Cove.UI.Pill;
 using H.NotifyIcon;
@@ -17,8 +19,6 @@ using Serilog;
 using Wpf.Ui.Appearance;
 #if DEBUG
 using System.Windows.Input;
-using Cove.App.Fakes;
-using Cove.Files.Sources;
 using Cove.UI.DevTools;
 using Cove.UI.Kit.Gallery;
 #endif
@@ -39,6 +39,9 @@ public partial class App : Application
     // Cancelling usually takes a moment; a job that hangs mustn't keep Cove from quitting.
     private static readonly TimeSpan JobStopLimit = TimeSpan.FromSeconds(3);
 
+    // The files selected in the Explorer window in front, which the Files panel opens with (F-06).
+    private readonly CurrentFileSource _fileSource = new();
+
     // Fields, not locals: both must live as long as the app. If the guard were garbage-collected,
     // its mutex would close and the next launch would wrongly think it was the first copy.
     private SingleInstanceGuard? _singleInstance;
@@ -50,13 +53,11 @@ public partial class App : Application
     private RunningJobs? _runningJobs;
     private JsonSettingsStore? _settings;
     private ModuleLoader? _modules;
+    private Win32HotKeyRegistrar? _hotKeys;
+    private ShortcutService? _shortcuts;
     private bool _quitting;
 #if DEBUG
     private DebugHotKey? _kitPanelShortcut;
-    private DebugHotKey? _filesPanelShortcut;
-
-    // F-06's done-when, until C-10 wires the real Ctrl+Alt+D: the test shortcut opens real Explorer files.
-    private readonly CurrentFileSource _fileSource = new();
 #endif
 
     protected override void OnStartup(StartupEventArgs e)
@@ -109,12 +110,18 @@ public partial class App : Application
         _settings = new JsonSettingsStore(JsonSettingsStore.DefaultFilePath, _bus);
         _modules = new ModuleLoader(CreateModules(_bus), _settings, _bus);
         StartModules(_modules);
+
+        // Global shortcuts, with the user's own keys if they changed them. If another app already has
+        // the keys, the service shows an alert.
+        _hotKeys = new Win32HotKeyRegistrar();
+        _shortcuts = new ShortcutService(_hotKeys, _settings, _bus);
+        _shortcuts.Register("files", DefaultShortcuts.Files, () => TogglePanel(FilesPanel.PanelId, _fileSource.GetCurrentFiles));
 #if DEBUG
         AddTestAlertsMenuItem();
+
+        // Opens the UI kit's panel, for teammates to copy from.
         _kitPanelShortcut = new DebugHotKey(
             ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, Key.P, () => TogglePanel(KitPanel.PanelId));
-        _filesPanelShortcut = new DebugHotKey(
-            ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, Key.D, () => TogglePanel(FilesPanel.PanelId, _fileSource.GetCurrentFiles()));
 #endif
 
         // The guard raises this on a thread-pool thread, so hop to the UI thread before doing anything.
@@ -133,9 +140,10 @@ public partial class App : Application
         // A static event: unsubscribing lets the app be cleaned up properly.
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
 
+        _shortcuts?.Dispose();
+        _hotKeys?.Dispose();
 #if DEBUG
         _kitPanelShortcut?.Dispose();
-        _filesPanelShortcut?.Dispose();
 #endif
 
         // Stop alerts first, then close an open panel, so its module hears OnClosed.
@@ -164,8 +172,12 @@ public partial class App : Application
     // Every module Cove runs. Now Playing (S-01) joins with its song alerts in S-06.
     private static IModule[] CreateModules(IEventBus bus) => [new FilesModule(bus), new QuietModule(bus)];
 
-    // What the file engine can do so far. A card that adds an action adds its runner here (and in Cove.Cli).
+    // What the file engine can do so far. A card that adds an action adds its runner here (and in
+    // Cove.Cli), and switches it on in the Files panel in CanDo, just below.
     private static IJobRunner[] CreateJobRunners() => [new ConvertJobRunner([new ImageConverter()])];
+
+    // Everything else is greyed out in the panel, or says "Can't convert".
+    private static bool CanDo(JobKind action, FileKind kind) => (action, kind) is (JobKind.Convert, FileKind.Photo);
 
     // async void: called once from OnStartup, so everything in it is caught and logged (CLAUDE.md 10.2).
     private static async void StartModules(ModuleLoader modules)
@@ -227,21 +239,45 @@ public partial class App : Application
     }
 
     // TODO(C-12): add the panels of switched-on modules, following them as modules turn on and off.
-    // TODO(C-10): the Files panel in every build, once it runs real jobs.
     private IPanel[] CreatePanels()
     {
+        var files = new FilesPanel(RunJobs, CanDo, ExpandDrop);
 #if DEBUG
-        return [new FilesPanel(RunJobs, SampleFiles.ReadSize, ExpandDrop), new KitPanel()];
+        return [files, new KitPanel()];
 #else
-        return [];
+        return [files];
 #endif
     }
 
-#if DEBUG
+    // The panel shrinks into the progress pill: started first, progress is ready to take its place.
+    private void RunJobs(IReadOnlyList<Job> jobs)
+    {
+        _runningJobs?.Start(jobs);
+        _pillController?.ClosePanel();
+    }
+
     // F-08: a dropped folder adds its files. The setting is read at each drop, so a change applies at once.
     private IReadOnlyList<string> ExpandDrop(IReadOnlyList<string> paths) =>
         DroppedFiles.Expand(paths, _settings?.Get<FilesSettings>(FilesSettings.SectionId).IncludeSubfolders ?? false);
-#endif
+
+    // What a panel's shortcut does: opens it, or closes whatever panel is open. The parameter is read
+    // before the panel opens, because then Explorer is no longer in front.
+    private void TogglePanel(string panelId, Func<object?>? readParameter = null)
+    {
+        if (_pillController is null)
+        {
+            return;
+        }
+
+        if (_pillController.State == PillState.Panel)
+        {
+            _pillController.ClosePanel();
+        }
+        else
+        {
+            _pillController.OpenPanel(panelId, readParameter?.Invoke());
+        }
+    }
 
 #if DEBUG
     // TODO(C-12): remove the test alerts once real modules and the Menu show the pill. The delay
@@ -258,8 +294,8 @@ public partial class App : Application
         _trayIcon?.ContextMenu?.Items.Insert(1, new System.Windows.Controls.Separator());
     }
 
-    // C-07's done-when: three alerts in a row, and a button that runs its action. Convert opens
-    // the Files panel with that file, as a real download alert will.
+    // C-07's done-when: three alerts in a row, and a button that runs its action. Convert opens the
+    // Files panel empty, since there's no such file; a real download alert opens it with the file (S-07).
     private void PublishTestAlerts()
     {
         if (_bus is null)
@@ -269,7 +305,7 @@ public partial class App : Application
 
         var convert = new CoveAction("Convert", () =>
         {
-            _pillController?.OpenPanel(FilesPanel.PanelId, new[] { SampleFiles.Photo });
+            _pillController?.OpenPanel(FilesPanel.PanelId);
             return Task.CompletedTask;
         });
         _bus.Publish(new CoveEvent(CoveEventTypes.FileArrived, TestSource, AlertPriority.DownloadFinished, "IMG_2041.heic downloaded")
@@ -278,32 +314,6 @@ public partial class App : Application
         });
         _bus.Publish(new CoveEvent(JobEventTypes.Completed, TestSource, AlertPriority.JobCompleted, "Saved Essay.pdf"));
         _bus.Publish(new CoveEvent(CoveEventTypes.MicStateChanged, TestSource, AlertPriority.MicInUse, "Mic on · Discord"));
-    }
-
-    // The panel shrinks into the progress pill: started first, progress is ready to take its place.
-    private void RunJobs(IReadOnlyList<Job> jobs)
-    {
-        _runningJobs?.Start(jobs);
-        _pillController?.ClosePanel();
-    }
-
-    // Ctrl+Alt+Shift+P opens the UI kit's panel for teammates to copy from, and Ctrl+Alt+Shift+D the
-    // Files panel with made-up files. Either one closes whatever panel is open.
-    private void TogglePanel(string panelId, object? parameter = null)
-    {
-        if (_pillController is null)
-        {
-            return;
-        }
-
-        if (_pillController.State == PillState.Panel)
-        {
-            _pillController.ClosePanel();
-        }
-        else
-        {
-            _pillController.OpenPanel(panelId, parameter);
-        }
     }
 
     private static void RunAfter(TimeSpan delay, Action action)
