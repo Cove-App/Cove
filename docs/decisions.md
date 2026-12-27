@@ -3,6 +3,9 @@
 One line per team decision, newest first: `date — decision — who decided`.
 
 - 2026-12-27 — ffmpeg isn't committed: tools/get-ffmpeg.ps1 downloads one pinned GPL build (BtbN month-end build, hash-checked; GPL for libx264) into the git-ignored tools/ffmpeg/ — team
+- 2026-12-27 — Copied files are offered in the Files panel's drop zone ("Paste 2 copied files", Ctrl+V), not loaded by themselves; `IFileSource` returns only the Explorer selection — Qadeer (Lead)
+- 2026-12-27 — Files actions the engine can't do yet are greyed out or say "Can't convert", and are switched on in one place (`App.CanDo`) as each card lands — Qadeer (Lead)
+- 2026-12-27 — C-14's command bar gets a `cancel` command, the keyboard way to stop running jobs — Qadeer (Lead)
 - 2026-12-27 — A failed job's alert offers Retry and "Copy details", which copies the technical error for bug reports and confirms with an "Error details copied" alert; no details window — Muhammad (File engine)
 - 2026-12-27 — F-10's done-when is checked with a photo another app has locked, since .docx files can't be converted in v1.0; Retry inside the app waits for C-10 — Muhammad (File engine)
 - 2026-12-27 — Jobs where only some files failed keep their "Saved … Couldn't convert …" alert, without Retry, for now — Muhammad (File engine)

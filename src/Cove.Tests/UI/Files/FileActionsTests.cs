@@ -5,6 +5,14 @@ namespace Cove.Tests.UI.Files;
 
 public sealed class FileActionsTests
 {
+    [Fact]
+    public void EveryAction_HasANameWhileItRuns()
+    {
+        Assert.Equal(
+            new[] { "Converting", "Compressing", "Uploading", "Reading text from" },
+            Enum.GetValues<JobKind>().Select(FileActions.RunningNameOf));
+    }
+
     [Theory]
     [InlineData(@"C:\Photos\IMG_2041.HEIC", FileKind.Photo)]
     [InlineData("scan.tif", FileKind.Photo)]

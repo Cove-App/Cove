@@ -245,6 +245,42 @@ public sealed class AlertQueueTests : IDisposable
         Assert.Equal(new[] { "show First", "show Second" }, _pill.Calls);
     }
 
+    // "Saved" from a second job, started from the panel while the first job's "Saved" was showing.
+    [Fact]
+    public void AfterAPanelCutAnAlertOff_TheNextOneShowsAtOnce_ForItsFullTime()
+    {
+        Publish("Saved one.jpg");
+        Wait(TimeSpan.FromSeconds(1));
+        _pill.OpenPanel();
+        _pill.ClosePanel();
+
+        Publish("Saved two.jpg");
+        Assert.Equal(new[] { "show Saved one.jpg", "show Saved two.jpg" }, _pill.Calls);
+
+        // Past the first one's time, but not the second one's.
+        Wait(AlertQueue.ShowTime - TimeSpan.FromMilliseconds(1));
+        Assert.Equal(2, _pill.Calls.Count);
+
+        Wait(TimeSpan.FromMilliseconds(1));
+        Assert.Equal("hide", _pill.Calls[^1]);
+    }
+
+    [Fact]
+    public void AlertsWaitingBehindOneAPanelCutOff_AreHeldToo_AndOnlyTheMostImportantShows()
+    {
+        Publish("Song", AlertPriority.SongChanged);
+        Publish("Saved photo.jpg", AlertPriority.JobCompleted);
+        _pill.OpenPanel();
+        Publish("Couldn't finish clip.mp4", AlertPriority.JobFailed);
+
+        // Before the song's time runs out.
+        _pill.ClosePanel();
+
+        Assert.Equal(new[] { "show Song", "show Couldn't finish clip.mp4" }, _pill.Calls);
+        Wait(AlertQueue.ShowTime);
+        Assert.Equal("hide", _pill.Calls[^1]);
+    }
+
     [Fact]
     public void AlertWithTwoButtons_LogsAWarning()
     {

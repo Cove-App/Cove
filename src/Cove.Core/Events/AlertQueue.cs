@@ -16,7 +16,8 @@ namespace Cove.Core.Events;
 /// While a panel is open the pill turns alerts down, and they're held. When the panel closes, at
 /// most one shows ("one thing at a time", SPEC.md §1): the most important wins, and the newest among
 /// equals. Held alerts older than <see cref="HeldAlertMaxAge"/> are dropped, except failures and
-/// "timer done", since a module can't take an alert back yet (K-08).
+/// "timer done", since a module can't take an alert back yet (K-08). An alert the panel opened over
+/// isn't shown again.
 /// </para>
 /// <para>Use on the UI thread. Timer callbacks are posted back to it, as the event bus does.</para>
 /// </remarks>
@@ -180,7 +181,21 @@ public sealed class AlertQueue : IDisposable
 
     private void OnPanelClosed(object? sender, EventArgs e)
     {
-        if (_disposed || _held.Count == 0)
+        // While a button's action runs, its alert stays the current one; the queue moves on afterwards.
+        if (_disposed || _actionRunning)
+        {
+            return;
+        }
+
+        // The panel took the place of the alert that was showing, so that one is over. Otherwise the next
+        // alert would wait for its time to run out, with nothing on screen. Alerts waiting behind it
+        // couldn't show either, so they count as held.
+        _hideTimer?.Dispose();
+        _hideTimer = null;
+        _current = null;
+        _held.AddRange(_waiting);
+        _waiting.Clear();
+        if (_held.Count == 0)
         {
             return;
         }
@@ -193,16 +208,10 @@ public sealed class AlertQueue : IDisposable
 
         Logger.Debug("A panel closed with {Count} alerts held; showing at most one", _held.Count);
         _held.Clear();
-        if (best is null)
+        if (best is not null)
         {
-            return;
+            Show(best);
         }
-
-        // An alert a panel opened over may still be counting down; the held one takes its place.
-        _hideTimer?.Dispose();
-        _hideTimer = null;
-        _current = null;
-        Show(best);
     }
 
     // A button runs on the UI thread (CoveAction's contract). async void because it's an event

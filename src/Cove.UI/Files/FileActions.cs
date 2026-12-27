@@ -21,6 +21,16 @@ public static class FileActions
     /// <summary>The action's name on its tile, in the title and on the main button.</summary>
     public static string NameOf(JobKind action) => action == JobKind.CopyText ? "Copy text" : action.ToString();
 
+    /// <summary>What the progress pill says while the action runs, before the file's name or "3 files".</summary>
+    public static string RunningNameOf(JobKind action) => action switch
+    {
+        JobKind.Convert => "Converting",
+        JobKind.Compress => "Compressing",
+        JobKind.Upload => "Uploading",
+        JobKind.CopyText => "Reading text from",
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "This action has no running name."),
+    };
+
     /// <summary>What a file is, from its extension. The file itself isn't opened.</summary>
     public static FileKind KindOf(string path) => FormatOf(path) switch
     {

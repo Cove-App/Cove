@@ -40,9 +40,31 @@
 
     <DataTemplate x:Key="DropZoneStep">
       <kit:PanelFrame Title="{Binding Title}" BackCommand="{Binding BackCommand}">
+        <kit:PanelFrame.InputBindings>
+          <KeyBinding Gesture="Ctrl+V" Command="{Binding PasteCommand}" />
+        </kit:PanelFrame.InputBindings>
         <kit:DropZone DropCommand="{Binding AddDroppedFilesCommand}">
-          <!-- TODO(C-10): "Paste 2 copied files" next to it. -->
-          <Button Style="{StaticResource LinkButtonSmallStyle}" Content="Browse" Click="OnBrowseClick" />
+          <StackPanel Orientation="Horizontal">
+            <Button Style="{StaticResource LinkButtonSmallStyle}" Content="Browse" Click="OnBrowseClick" />
+            <!-- Only while files are copied. -->
+            <StackPanel Orientation="Horizontal" IsVisibleChanged="OnPasteVisibleChanged">
+              <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding CanPaste}" Value="False">
+                      <Setter Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </StackPanel.Style>
+              <TextBlock Style="{StaticResource SecondaryTextStyle}" VerticalAlignment="Center" Text="·" />
+              <Button Style="{StaticResource LinkButtonSmallStyle}"
+                      Content="{Binding PasteLabel}"
+                      Command="{Binding PasteCommand}"
+                      ToolTip="Ctrl+V"
+                      AutomationProperties.AcceleratorKey="Ctrl+V" />
+            </StackPanel>
+          </StackPanel>
         </kit:DropZone>
       </kit:PanelFrame>
     </DataTemplate>

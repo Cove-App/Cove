@@ -45,6 +45,12 @@ public interface IPillView
     void ShowAlert(CoveEvent alert);
 
     /// <summary>
+    /// Shows how far running work is, without taking focus. The pill follows
+    /// <paramref name="progress"/> as it changes.
+    /// </summary>
+    void ShowProgress(PillProgress progress);
+
+    /// <summary>
     /// Shows a panel's view and gives it keyboard focus. <paramref name="title"/> is the name
     /// screen readers announce; each panel draws its own header.
     /// </summary>
