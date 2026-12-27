@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -7,13 +8,14 @@ using Cove.Tests.TestSupport;
 using Cove.UI.Files;
 using Cove.UI.Kit;
 using Cove.UI.Kit.Gallery;
+using Cove.UI.Pill;
 
 namespace Cove.Tests.UI.Kit;
 
 /// <summary>
-/// Loads the real App.xaml, then every style in the kit, every page of the kit panel and every step
-/// of the Files panel. A style with a missing resource still compiles; it only fails when something
-/// first uses it, which would crash a panel as it opens.
+/// Loads the real App.xaml, then every style in the kit, every page of the kit panel, every step of the
+/// Files panel and the progress pill. A style with a missing resource still compiles; it only fails when
+/// something first uses it, which would crash a panel as it opens.
 /// </summary>
 public sealed class KitStylesTests
 {
@@ -54,6 +56,12 @@ public sealed class KitStylesTests
             Loaded.Value.FilesSteps);
     }
 
+    [Fact]
+    public void TheProgressPill_IsTheDesignsSize()
+    {
+        Assert.Equal(new Size(280, 44), Loaded.Value.ProgressPill);
+    }
+
     private static Results LoadEverything()
     {
         var results = new Results();
@@ -66,6 +74,7 @@ public sealed class KitStylesTests
             LoadResources(app, results);
             ShowPages(results);
             ShowFilesSteps(results);
+            results.ProgressPill = MeasureProgressPill();
         });
         return results;
     }
@@ -108,7 +117,12 @@ public sealed class KitStylesTests
     {
         // File sizes come back on this thread's message loop, which never runs, so they stay unread.
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
-        var panel = new FilesPanel(_ => { }, _ => null);
+        // Copied files are made up, so the test never looks at the real clipboard.
+        var panel = new FilesPanel(_ => { }, (_, _) => true, watchCopiedFiles: report =>
+        {
+            report([@"C:\Photos\IMG_2050.heic", @"C:\Photos\IMG_2051.heic"]);
+            return new MemoryStream(); // something to dispose
+        });
         var view = (FrameworkElement)panel.CreateView();
         var viewModel = (FilesPanelViewModel)view.DataContext;
         Show();
@@ -131,6 +145,18 @@ public sealed class KitStylesTests
             var outside = panel.ClosesOnOutsideClick ? "closes" : "stays";
             results.FilesSteps.Add($"{shape}, {outside} on a click outside: {TitleOf(view)}, {choices} rows of choices");
         }
+    }
+
+    private static Size MeasureProgressPill()
+    {
+        var view = new ProgressPillView
+        {
+            // Longer than the pill, so this fails if a long file name stretches it.
+            DataContext = new PillProgress(() => { }) { Label = "Compressing a very long file name that can't fit.mp4", Percent = 48 },
+        };
+        var pill = new CapsuleBorder { Style = (Style)Application.Current.FindResource("PillProgressSurfaceStyle"), Child = view };
+        LayOut(pill);
+        return pill.DesiredSize;
     }
 
     private static void LayOut(FrameworkElement view)
@@ -179,5 +205,7 @@ public sealed class KitStylesTests
         public List<string> Pages { get; } = new();
 
         public List<string> FilesSteps { get; } = new();
+
+        public Size ProgressPill { get; set; }
     }
 }

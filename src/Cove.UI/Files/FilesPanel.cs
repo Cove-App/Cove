@@ -6,13 +6,18 @@ namespace Cove.UI.Files;
 /// The Files panel (SPEC.md §9): convert, compress, upload or copy text from files. Open it with a
 /// list of full paths to load those files, or with nothing to start empty.
 /// </summary>
-/// <param name="run">Starts the jobs the user asked for. TODO(C-10): the job service.</param>
-/// <param name="readSize">Reads a file's size. Leave it out for real files.</param>
-/// <param name="expandDrop">Turns dropped files and folders into the files to add (F-08).</param>
+/// <param name="run">Starts the jobs the user asked for and closes the panel, as <see cref="RunningJobs"/> takes over.</param>
+/// <param name="canDo">Whether the file engine can do an action with a kind of file yet; the rest is greyed out.</param>
+/// <param name="expandDrop">Turns dropped or pasted files and folders into the files to add (F-08).</param>
+/// <param name="watchCopiedFiles">
+/// Reports the copied files and folders now and as they change, until disposed. It only runs while the
+/// drop zone is showing. Leave it out for the Windows clipboard; F-07 brings a livelier one.
+/// </param>
 public sealed class FilesPanel(
     Action<IReadOnlyList<Job>> run,
-    Func<string, long?>? readSize = null,
-    Func<IReadOnlyList<string>, IReadOnlyList<string>>? expandDrop = null) : IPanel
+    Func<JobKind, FileKind, bool> canDo,
+    Func<IReadOnlyList<string>, IReadOnlyList<string>>? expandDrop = null,
+    Func<Action<IReadOnlyList<string>>, IDisposable>? watchCopiedFiles = null) : IPanel
 {
     /// <summary>The panel's id, for <see cref="IPanelHost.OpenPanel"/>.</summary>
     public const string PanelId = "files";
@@ -32,7 +37,7 @@ public sealed class FilesPanel(
 
     public object CreateView()
     {
-        _open = new FilesPanelViewModel(run, readSize, expandDrop);
+        _open = new FilesPanelViewModel(run, null, expandDrop, canDo, watchCopiedFiles ?? ClipboardFiles.Watch);
         return new FilesPanelView { DataContext = _open };
     }
 
@@ -44,5 +49,9 @@ public sealed class FilesPanel(
         }
     }
 
-    public void OnClosed() => _open = null;
+    public void OnClosed()
+    {
+        _open?.Dispose();
+        _open = null;
+    }
 }

@@ -8,6 +8,7 @@ public sealed class PillStateExtensionsTests
     [Theory]
     [InlineData(PillState.Hidden, false)]
     [InlineData(PillState.Alert, false)]
+    [InlineData(PillState.Progress, false)]
     [InlineData(PillState.Panel, true)]
     public void TakesFocus_MatchesTheStatesTable(PillState state, bool takesFocus)
     {

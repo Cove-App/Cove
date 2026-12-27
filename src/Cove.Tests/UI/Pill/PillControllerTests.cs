@@ -432,6 +432,114 @@ public sealed class PillControllerTests : IDisposable
         Assert.Equal(0, clicks);
     }
 
+    [Fact]
+    public void ShowProgress_ThenHideProgress_WithoutTakingFocus()
+    {
+        var pill = NewController();
+
+        pill.ShowProgress(Progress("Converting 3 files"));
+        Assert.Equal(PillState.Progress, pill.State);
+        Assert.False(_view.HasFocus);
+
+        pill.HideProgress();
+        Assert.Equal(PillState.Hidden, pill.State);
+        Assert.Equal(new[] { "progress Converting 3 files", "hide" }, _view.Calls);
+    }
+
+    [Fact]
+    public void ProgressStartedInAPanel_TakesItsPlace_AndFocusGoesBack()
+    {
+        // Pressing Convert: the panel shrinks into the progress pill, without hiding in between.
+        var pill = NewController(new FakePanel("files"));
+        var closedCount = 0;
+        pill.PanelClosed += (_, _) => closedCount++;
+        pill.OpenPanel("files");
+        _view.Calls.Clear();
+
+        pill.ShowProgress(Progress("Converting 3 files"));
+        Assert.Empty(_view.Calls);
+
+        pill.ClosePanel();
+        Assert.Equal(PillState.Progress, pill.State);
+        Assert.Equal(new[] { "progress Converting 3 files", $"focus {WordWindow}" }, _view.Calls);
+        Assert.Equal(1, closedCount);
+    }
+
+    [Fact]
+    public void AnAlertDuringProgress_ShowsInItsPlace_ThenProgressComesBack()
+    {
+        var pill = NewController();
+        pill.ShowProgress(Progress("Converting 3 files"));
+        _view.Calls.Clear();
+
+        Assert.True(pill.ShowAlert(Alert("IMG_2041.heic downloaded")));
+        Assert.Equal(PillState.Alert, pill.State);
+
+        pill.HideAlert();
+        Assert.Equal(PillState.Progress, pill.State);
+        Assert.Equal(new[] { "alert IMG_2041.heic downloaded", "progress Converting 3 files" }, _view.Calls);
+    }
+
+    [Fact]
+    public void WorkThatEndsBehindAnAlert_LeavesTheAlertUp()
+    {
+        // "Saved photo.jpg" arrives just before the progress ends.
+        var pill = NewController();
+        pill.ShowProgress(Progress("Converting photo.heic"));
+        pill.ShowAlert(Alert("Saved photo.jpg"));
+        _view.Calls.Clear();
+
+        pill.HideProgress();
+        Assert.Equal(PillState.Alert, pill.State);
+        Assert.Empty(_view.Calls);
+
+        pill.HideAlert();
+        Assert.Equal(PillState.Hidden, pill.State);
+    }
+
+    [Fact]
+    public void ProgressStartedDuringAnAlert_WaitsForItToEnd()
+    {
+        var pill = NewController();
+        pill.ShowAlert(Alert("IMG_2041.heic downloaded"));
+
+        pill.ShowProgress(Progress("Converting 3 files"));
+        Assert.Equal(PillState.Alert, pill.State);
+
+        pill.HideAlert();
+        Assert.Equal(PillState.Progress, pill.State);
+    }
+
+    [Fact]
+    public void APanelOpenedDuringProgress_ShowsInItsPlace_ThenProgressComesBack()
+    {
+        var pill = NewController(new FakePanel("files"));
+        pill.ShowProgress(Progress("Converting 3 files"));
+
+        pill.OpenPanel("files");
+        Assert.Equal(PillState.Panel, pill.State);
+
+        pill.ClosePanel();
+        Assert.Equal(PillState.Progress, pill.State);
+        Assert.Equal($"focus {WordWindow}", _view.Calls[^1]);
+    }
+
+    [Fact]
+    public void WorkThatEndsBehindAPanel_DoesNotComeBack()
+    {
+        var pill = NewController(new FakePanel("files"));
+        pill.ShowProgress(Progress("Converting 3 files"));
+        pill.OpenPanel("files");
+
+        pill.HideProgress();
+        Assert.Equal(PillState.Panel, pill.State);
+
+        pill.ClosePanel();
+        Assert.Equal(PillState.Hidden, pill.State);
+    }
+
+    private static PillProgress Progress(string label) => new(() => { }) { Label = label };
+
     private static CoveEvent Alert(string message) =>
         new(CoveEventTypes.FileArrived, "test", AlertPriority.DownloadFinished, message);
 
@@ -470,6 +578,8 @@ public sealed class PillControllerTests : IDisposable
         }
 
         public void ShowAlert(CoveEvent alert) => Calls.Add($"alert {alert.Message}");
+
+        public void ShowProgress(PillProgress progress) => Calls.Add($"progress {progress.Label}");
 
         public bool ShowPanel(string title, object view)
         {

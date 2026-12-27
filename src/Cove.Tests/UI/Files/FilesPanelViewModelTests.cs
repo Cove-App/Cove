@@ -149,6 +149,97 @@ public sealed class FilesPanelViewModelTests
         Assert.True(_panel.RunCommand.CanExecute(null));
     }
 
+    // ── Copied files ────────────────────────────────────
+
+    [Fact]
+    public async Task CopiedFiles_AreOffered_WhileTheDropZoneShows()
+    {
+        var clipboard = new FakeClipboard { Files = [Heic, Jpg] };
+        var panel = new FilesPanelViewModel(_runs.Add, _ => null, paths => paths, watchCopiedFiles: clipboard.Watch);
+        Assert.False(clipboard.IsWatched);
+
+        panel.ChooseActionCommand.Execute(JobKind.Convert);
+        Assert.Equal((true, "Paste 2 copied files"), (panel.CanPaste, panel.PasteLabel));
+
+        clipboard.Copy(Clip);
+        Assert.Equal((true, "Paste 1 copied file"), (panel.CanPaste, panel.PasteLabel));
+
+        clipboard.Copy();
+        Assert.False(panel.CanPaste);
+        Assert.False(panel.PasteCommand.CanExecute(null)); // so Ctrl+V does nothing
+
+        clipboard.Copy(Heic);
+        await panel.PasteCommand.ExecuteAsync(null);
+        Assert.Equal((FilesStep.Files, Heic), (panel.Step, Assert.Single(panel.Files).FullPath));
+        Assert.False(clipboard.IsWatched);
+    }
+
+    [Fact]
+    public void ClosingThePanel_StopsWatchingForCopiedFiles()
+    {
+        var clipboard = new FakeClipboard();
+        var panel = new FilesPanelViewModel(_runs.Add, watchCopiedFiles: clipboard.Watch);
+        panel.ChooseActionCommand.Execute(JobKind.Convert);
+        Assert.True(clipboard.IsWatched);
+
+        panel.Dispose();
+
+        Assert.False(clipboard.IsWatched);
+    }
+
+    [Fact]
+    public async Task PastedFolders_FollowTheSameRulesAsDroppedOnes()
+    {
+        var clipboard = new FakeClipboard { Files = [@"C:\Photos"] };
+        var panel = new FilesPanelViewModel(
+            _runs.Add, _ => null, paths => paths.SequenceEqual([@"C:\Photos"]) ? [Heic, Jpg] : [], watchCopiedFiles: clipboard.Watch);
+        panel.ChooseActionCommand.Execute(JobKind.Convert);
+
+        await panel.PasteCommand.ExecuteAsync(null);
+
+        Assert.Equal(new[] { Heic, Jpg }, panel.Files.Select(file => file.FullPath));
+    }
+
+    // ── What the file engine can do so far ──────────────
+
+    [Fact]
+    public async Task ActionsTheEngineCannotDoYet_AreOff()
+    {
+        var panel = PanelThatOnlyConvertsPhotos();
+        Assert.Equal(new[] { JobKind.Convert }, ActionsOffered(panel));
+
+        await panel.AddFilesCommand.ExecuteAsync(new[] { Heic, Clip });
+        Assert.Equal(new[] { JobKind.Convert }, ActionsOffered(panel));
+    }
+
+    [Fact]
+    public async Task FilesTheEngineCannotDoYet_SayCannotConvert_AndAreLeftOut()
+    {
+        var panel = PanelThatOnlyConvertsPhotos();
+        await panel.AddFilesCommand.ExecuteAsync(new[] { Heic, Clip });
+        panel.ChooseActionCommand.Execute(JobKind.Convert);
+
+        Assert.Equal("Can't convert", panel.Files[1].Details);
+        Assert.Equal(FileKind.Photo, Assert.Single(panel.Convert.Groups).Kind);
+
+        panel.RunCommand.Execute(null);
+        Assert.Equal(new[] { Heic }, Assert.Single(Assert.Single(_runs)).InputFiles);
+    }
+
+    // A row of grey tiles wouldn't say why.
+    [Fact]
+    public async Task WhenNothingWorksForAnyFile_TheActionsStayOn_AndSayWhatIsWrong()
+    {
+        var panel = PanelThatOnlyConvertsPhotos();
+        await panel.AddFilesCommand.ExecuteAsync(new[] { Clip, Essay });
+        Assert.Equal(new[] { JobKind.Convert }, ActionsOffered(panel));
+
+        panel.ChooseActionCommand.Execute(JobKind.Convert);
+
+        Assert.Equal("Cove can't convert these files", panel.Problem);
+        Assert.False(panel.RunCommand.CanExecute(null));
+    }
+
     // ── Convert ─────────────────────────────────────────
 
     [Fact]
@@ -351,6 +442,12 @@ public sealed class FilesPanelViewModelTests
         Assert.Equal(new[] { $"CopyText  {Heic}" }, Run());
     }
 
+    private static JobKind[] ActionsOffered(FilesPanelViewModel panel) =>
+        Enum.GetValues<JobKind>().Where(action => panel.ChooseActionCommand.CanExecute(action)).ToArray();
+
+    private FilesPanelViewModel PanelThatOnlyConvertsPhotos() =>
+        new(_runs.Add, _ => null, canDo: (action, kind) => action == JobKind.Convert && kind == FileKind.Photo);
+
     private Task AddAsync(params string[] paths) => _panel.AddFilesCommand.ExecuteAsync(paths);
 
     private void Pick(string format)
@@ -374,5 +471,33 @@ public sealed class FilesPanelViewModelTests
         return Assert.Single(_runs)
             .Select(job => $"{job.Kind} {string.Join(",", job.Options.Select(o => $"{o.Key}={o.Value}"))} {string.Join(" ", job.InputFiles)}")
             .ToArray();
+    }
+
+    /// <summary>Stands in for the Windows clipboard.</summary>
+    private sealed class FakeClipboard
+    {
+        private Action<IReadOnlyList<string>>? _report;
+
+        public IReadOnlyList<string> Files { get; set; } = [];
+
+        public bool IsWatched => _report is not null;
+
+        public IDisposable Watch(Action<IReadOnlyList<string>> report)
+        {
+            _report = report;
+            report(Files);
+            return new Watcher(this);
+        }
+
+        public void Copy(params string[] files)
+        {
+            Files = files;
+            _report?.Invoke(files);
+        }
+
+        private sealed class Watcher(FakeClipboard clipboard) : IDisposable
+        {
+            public void Dispose() => clipboard._report = null;
+        }
     }
 }
