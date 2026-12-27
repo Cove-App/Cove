@@ -15,6 +15,7 @@ using Wpf.Ui.Appearance;
 #if DEBUG
 using System.Windows.Input;
 using Cove.App.Fakes;
+using Cove.Files.Sources;
 using Cove.UI.DevTools;
 using Cove.UI.Files;
 using Cove.UI.Kit.Gallery;
@@ -47,6 +48,9 @@ public partial class App : Application
 #if DEBUG
     private DebugHotKey? _kitPanelShortcut;
     private DebugHotKey? _filesPanelShortcut;
+
+    // F-06's done-when, until C-10 wires the real Ctrl+Alt+D: the test shortcut opens real Explorer files.
+    private readonly CurrentFileSource _fileSource = new();
 #endif
 
     protected override void OnStartup(StartupEventArgs e)
@@ -101,7 +105,7 @@ public partial class App : Application
         _kitPanelShortcut = new DebugHotKey(
             ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, Key.P, () => TogglePanel(KitPanel.PanelId));
         _filesPanelShortcut = new DebugHotKey(
-            ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, Key.D, () => TogglePanel(FilesPanel.PanelId, SampleFiles.All));
+            ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, Key.D, () => TogglePanel(FilesPanel.PanelId, _fileSource.GetCurrentFiles()));
 #endif
 
         // The guard raises this on a thread-pool thread, so hop to the UI thread before doing anything.
