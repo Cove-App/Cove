@@ -12,6 +12,9 @@ public enum PillState
     /// <summary>A one-line event, shown without taking focus.</summary>
     Alert,
 
+    /// <summary>How far running work is, shown without taking focus until the work ends.</summary>
+    Progress,
+
     /// <summary>A module's panel, with keyboard focus until it closes.</summary>
     Panel,
 }

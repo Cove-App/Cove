@@ -4,8 +4,10 @@
                     xmlns:kit="clr-namespace:Cove.UI.Kit">
 
   <ResourceDictionary.MergedDictionaries>
-    <!-- Loaded here too, so this file finds the sizes whatever order the files load in. -->
+    <!-- Loaded here too, so this file finds what it builds on whatever order the files load in. -->
     <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Tokens.xaml" />
+    <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Text.xaml" />
+    <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Buttons.xaml" />
   </ResourceDictionary.MergedDictionaries>
 
   <!-- Every pill surface: the theme's raised-surface fill, a hairline edge, and the theme's text
@@ -25,6 +27,13 @@
   <Style x:Key="PillAlertSurfaceStyle" TargetType="kit:CapsuleBorder" BasedOn="{StaticResource PillSurfaceStyle}">
     <Setter Property="Height" Value="{StaticResource PillHeight}" />
     <Setter Property="MaxWidth" Value="{StaticResource AlertMaxWidth}" />
+  </Style>
+
+  <!-- Progress: always the same size, so it doesn't jump as the numbers change. -->
+  <Style x:Key="PillProgressSurfaceStyle" TargetType="kit:CapsuleBorder" BasedOn="{StaticResource PillSurfaceStyle}">
+    <Setter Property="Width" Value="{StaticResource ProgressWidth}" />
+    <Setter Property="Height" Value="{StaticResource ProgressHeight}" />
+    <Setter Property="Padding" Value="{StaticResource PillProgressPadding}" />
   </Style>
 
   <!-- Panel: a rounded rectangle that fits its content within the design's limits. -->
@@ -57,6 +66,26 @@
   <!-- An alert's line: fills the space between the icon and the button, trimmed with "…". -->
   <Style x:Key="PillAlertTextStyle" TargetType="TextBlock" BasedOn="{StaticResource PillTextStyle}">
     <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+
+  <!-- The progress pill's two texts: "Compressing clip.mp4" and "48% · 20 s". Every digit is equally
+       wide, so the numbers don't jitter. -->
+  <Style x:Key="PillProgressLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource SecondaryTextStyle}">
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+  </Style>
+  <Style x:Key="PillProgressDetailStyle" TargetType="TextBlock" BasedOn="{StaticResource SecondaryTextStyle}">
+    <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+    <Setter Property="Margin" Value="{StaticResource PillProgressDetailMargin}" />
+  </Style>
+
+  <!-- Its cancel button. Round, to follow the pill's end: the icon button's template takes its corners
+       from ControlCornerRadius, so this gives it half of IconButtonSize instead of WPF-UI's 4. -->
+  <Style x:Key="PillCancelButtonStyle" TargetType="kit:IconButton" BasedOn="{StaticResource {x:Type kit:IconButton}}">
+    <Style.Resources>
+      <CornerRadius x:Key="ControlCornerRadius">16</CornerRadius>
+    </Style.Resources>
+    <Setter Property="FontSize" Value="{StaticResource IconButtonSmallGlyphSize}" />
+    <Setter Property="Margin" Value="{StaticResource PillCancelMargin}" />
   </Style>
 
   <!-- The icon at the start of a pill line, 10 px before the text (SPEC.md alert board). The

@@ -5,7 +5,7 @@ using Serilog;
 namespace Cove.UI.Pill;
 
 /// <summary>
-/// Decides what the pill shows (Hidden, Alert or Panel) and where keyboard focus goes. Modules open
+/// Decides what the pill shows (Hidden, Alert, Progress or Panel) and where keyboard focus goes. Modules open
 /// panels through <see cref="IPanelHost"/>; the <see cref="AlertQueue"/> shows alerts through
 /// <see cref="IAlertDisplay"/>.
 /// </summary>
@@ -22,6 +22,10 @@ namespace Cove.UI.Pill;
 /// instead. Clicking back into it makes the app the user came from the one that gets focus back.
 /// </para>
 /// <para>
+/// Progress stays until the work ends, and gives way to everything else: an alert or a panel shows in
+/// its place, and progress comes back afterwards.
+/// </para>
+/// <para>
 /// Panels are module code, so anything they throw is logged and the panel is closed; Cove keeps
 /// running (CLAUDE.md 10.3). Use this class on the UI thread only, like the window it drives.
 /// </para>
@@ -33,6 +37,9 @@ public sealed class PillController : IPanelHost, IAlertDisplay
     private readonly Dictionary<string, IPanel> _panels = new(StringComparer.Ordinal);
 
     private IPanel? _openPanel;
+
+    // Work that's still running; it may be behind an alert or a panel.
+    private PillProgress? _progress;
 
     // Where focus goes when the pill leaves a state that takes it; 0 while it's in one that doesn't.
     private nint _focusToReturn;
@@ -133,16 +140,37 @@ public sealed class PillController : IPanelHost, IAlertDisplay
         return true;
     }
 
-    /// <summary>Hides the alert, if one is showing.</summary>
+    /// <summary>Ends the alert, if one is showing: the pill goes back to progress, or hides.</summary>
     public void HideAlert()
     {
-        if (State != PillState.Alert)
+        if (State == PillState.Alert)
         {
-            return;
+            ShowProgressOrHide();
         }
+    }
 
-        State = PillState.Hidden;
-        _view.Hide();
+    /// <summary>
+    /// Shows <paramref name="progress"/> without taking focus, until <see cref="HideProgress"/>. While an
+    /// alert or a panel is showing, it appears once that's gone.
+    /// </summary>
+    public void ShowProgress(PillProgress progress)
+    {
+        ArgumentNullException.ThrowIfNull(progress);
+        _progress = progress;
+        if (State is PillState.Hidden or PillState.Progress)
+        {
+            ShowProgressOrHide();
+        }
+    }
+
+    /// <summary>The work ended. An alert saying how it went can already be showing in its place.</summary>
+    public void HideProgress()
+    {
+        _progress = null;
+        if (State == PillState.Progress)
+        {
+            ShowProgressOrHide();
+        }
     }
 
     // IPanel's contract: a duplicate id or menu letter would make OpenPanel or the Menu ambiguous,
@@ -270,13 +298,27 @@ public sealed class PillController : IPanelHost, IAlertDisplay
         EndPanel(returnFocus);
     }
 
-    // Hides the pill once no panel is open, and gives focus back if the pill still has it. If the
-    // user moved to another app meanwhile, focus stays there.
+    // What the pill falls back to when nothing else needs it.
+    private void ShowProgressOrHide()
+    {
+        if (_progress is { } progress)
+        {
+            State = PillState.Progress;
+            _view.ShowProgress(progress);
+        }
+        else
+        {
+            State = PillState.Hidden;
+            _view.Hide();
+        }
+    }
+
+    // Leaves the panel state once no panel is open, and gives focus back if the pill still has it. If
+    // the user moved to another app meanwhile, focus stays there.
     private void EndPanel(bool returnFocus)
     {
         var hadFocus = _view.HasFocus;
-        State = PillState.Hidden;
-        _view.Hide();
+        ShowProgressOrHide();
         if (hadFocus && returnFocus)
         {
             _view.ReturnFocus(_focusToReturn);

@@ -7,13 +7,14 @@ using Cove.Tests.TestSupport;
 using Cove.UI.Files;
 using Cove.UI.Kit;
 using Cove.UI.Kit.Gallery;
+using Cove.UI.Pill;
 
 namespace Cove.Tests.UI.Kit;
 
 /// <summary>
-/// Loads the real App.xaml, then every style in the kit, every page of the kit panel and every step
-/// of the Files panel. A style with a missing resource still compiles; it only fails when something
-/// first uses it, which would crash a panel as it opens.
+/// Loads the real App.xaml, then every style in the kit, every page of the kit panel, every step of the
+/// Files panel and the progress pill. A style with a missing resource still compiles; it only fails when
+/// something first uses it, which would crash a panel as it opens.
 /// </summary>
 public sealed class KitStylesTests
 {
@@ -54,6 +55,12 @@ public sealed class KitStylesTests
             Loaded.Value.FilesSteps);
     }
 
+    [Fact]
+    public void TheProgressPill_IsTheDesignsSize()
+    {
+        Assert.Equal(new Size(280, 44), Loaded.Value.ProgressPill);
+    }
+
     private static Results LoadEverything()
     {
         var results = new Results();
@@ -66,6 +73,7 @@ public sealed class KitStylesTests
             LoadResources(app, results);
             ShowPages(results);
             ShowFilesSteps(results);
+            results.ProgressPill = MeasureProgressPill();
         });
         return results;
     }
@@ -133,6 +141,18 @@ public sealed class KitStylesTests
         }
     }
 
+    private static Size MeasureProgressPill()
+    {
+        var view = new ProgressPillView
+        {
+            // Longer than the pill, so this fails if a long file name stretches it.
+            DataContext = new PillProgress(() => { }) { Label = "Compressing a very long file name that can't fit.mp4", Percent = 48 },
+        };
+        var pill = new CapsuleBorder { Style = (Style)Application.Current.FindResource("PillProgressSurfaceStyle"), Child = view };
+        LayOut(pill);
+        return pill.DesiredSize;
+    }
+
     private static void LayOut(FrameworkElement view)
     {
         view.Measure(PanelSpace);
@@ -179,5 +199,7 @@ public sealed class KitStylesTests
         public List<string> Pages { get; } = new();
 
         public List<string> FilesSteps { get; } = new();
+
+        public Size ProgressPill { get; set; }
     }
 }

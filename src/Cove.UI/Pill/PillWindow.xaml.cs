@@ -55,6 +55,7 @@ public sealed partial class PillWindow : Window, IPillView
     private static readonly Duration ShrinkDuration = TimeSpan.FromMilliseconds(167);
 
     private readonly Style _alertSurfaceStyle;
+    private readonly Style _progressSurfaceStyle;
     private readonly Style _panelSurfaceStyle;
     private readonly Style _alertTextStyle;
     private readonly Style _iconStyle;
@@ -75,6 +76,7 @@ public sealed partial class PillWindow : Window, IPillView
     {
         InitializeComponent();
         _alertSurfaceStyle = (Style)FindResource("PillAlertSurfaceStyle");
+        _progressSurfaceStyle = (Style)FindResource("PillProgressSurfaceStyle");
         _panelSurfaceStyle = (Style)FindResource("PillPanelSurfaceStyle");
         _alertTextStyle = (Style)FindResource("PillAlertTextStyle");
         _iconStyle = (Style)FindResource("PillIconStyle");
@@ -128,6 +130,13 @@ public sealed partial class PillWindow : Window, IPillView
     public void ShowAlert(CoveEvent alert)
     {
         ShowState(PillState.Alert, BuildAlert(alert), _alertSurfaceStyle);
+        AutomationProperties.SetName(this, "Cove");
+    }
+
+    /// <inheritdoc />
+    public void ShowProgress(PillProgress progress)
+    {
+        ShowState(PillState.Progress, new ProgressPillView { DataContext = progress }, _progressSurfaceStyle);
         AutomationProperties.SetName(this, "Cove");
     }
 
