@@ -12,3 +12,14 @@ RmRegisterResources
 RmGetList
 RmEndSession
 CCH_RM_SESSION_KEY
+// Copied files (Sources/ClipboardListener.cs, Sources/WindowsClipboardReader.cs): be told when the
+// clipboard changes, and read only its list of files (CF_HDROP).
+AddClipboardFormatListener
+RemoveClipboardFormatListener
+WM_CLIPBOARDUPDATE
+IsClipboardFormatAvailable
+OpenClipboard
+GetClipboardData
+CloseClipboard
+DragQueryFile
+CLIPBOARD_FORMAT

@@ -2,6 +2,8 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-27 — Copied files are read with the Win32 clipboard functions, not WPF's Clipboard, so a busy clipboard never freezes Cove: 3 tries, 50 ms apart, then no paste link — Muhammad (File engine)
+- 2026-12-27 — The drop zone's only clipboard reader is the File engine's live listener (C-10's re-check-on-return reader is removed); it runs only while the drop zone shows — Muhammad (File engine)
 - 2026-12-27 — While the mouse is on an alert its countdown pauses and nothing replaces it or merges into it; a mouse already lying there when it appears counts only once it moves — Qadeer (Lead)
 - 2026-12-27 — A more important alert takes over the pill at once, and the one it replaced comes back afterwards — Qadeer (Lead)
 - 2026-12-27 — The alert queue words merged alerts itself ("3 files downloaded", "Saved 4 files", "2 timers done"; for songs and the mic only the newest shows) and gives counted ones no button; failures never merge, nor does a job that couldn't convert every file — Qadeer (Lead)
@@ -9,7 +11,7 @@ One line per team decision, newest first: `date — decision — who decided`.
 - 2026-12-27 — ffmpeg isn't committed: tools/get-ffmpeg.ps1 downloads one pinned GPL build (BtbN month-end build, hash-checked; GPL for libx264) into the git-ignored tools/ffmpeg/ — team
 - 2026-12-27 — Copied files are offered in the Files panel's drop zone ("Paste 2 copied files", Ctrl+V), not loaded by themselves; `IFileSource` returns only the Explorer selection — Qadeer (Lead)
 - 2026-12-27 — Files actions the engine can't do yet are greyed out or say "Can't convert", and are switched on in one place (`App.CanDo`) as each card lands — Qadeer (Lead)
-- 2026-12-27 — C-14's command bar gets a `cancel` command, the keyboard way to stop running jobs — Qadeer (Lead)
+- 2026-12-27 — C-14's command bar gets a `cancel` command, the keyboard way to stop running jobs — Qadeer
 - 2026-12-27 — A failed job's alert offers Retry and "Copy details", which copies the technical error for bug reports and confirms with an "Error details copied" alert; no details window — Muhammad (File engine)
 - 2026-12-27 — F-10's done-when is checked with a photo another app has locked, since .docx files can't be converted in v1.0; Retry inside the app waits for C-10 — Muhammad (File engine)
 - 2026-12-27 — Jobs where only some files failed keep their "Saved … Couldn't convert …" alert, without Retry, for now — Muhammad (File engine)
@@ -19,9 +21,9 @@ One line per team decision, newest first: `date — decision — who decided`.
 - 2026-12-27 — Explorer selection skips selected folders (files only) for now; revisit now that F-08 can expand folders — Muhammad (File engine)
 - 2026-12-25 — The Files panel follows the design's three steps (actions, drop zone, files), not card C-09's single panel — Qadeer (Lead)
 - 2026-12-25 — Convert has a row of format buttons per kind of file, not a drop-down per file — Qadeer (Lead)
-- 2026-12-25 — The Files panel has no pin button until C-16 and no "More" action, since its tools are version 1.1 — Qadeer (Lead)
+- 2026-12-25 — The Files panel has no pin button until C-16 and no "More" action, since its tools are version 1.1 — Qadeer
 - 2026-12-25 — Controls use WPF-UI's styles app-wide, with Cove's UI kit on top — Qadeer (Lead)
-- 2026-12-25 — The pill keeps a solid theme colour for now; acrylic becomes a time-limited try in C-15 — Qadeer (Lead)
-- 2026-12-25 — The pill has the design's shadow; clicks on its faint edge reach the pill, not the app underneath — Qadeer (Lead)
-- 2026-12-25 — Files in a panel are plain 36 px rows, as in the design, not cards — Qadeer (Lead)
+- 2026-12-25 — The pill keeps a solid theme colour for now; acrylic becomes a time-limited try in C-15 — Qadeer
+- 2026-12-25 — The pill has the design's shadow; clicks on its faint edge reach the pill, not the app underneath — Qadeer
+- 2026-12-25 — Files in a panel are plain 36 px rows, as in the design, not cards — Qadeer
 - 2026-11-21 — C#, .NET 10, WPF — team

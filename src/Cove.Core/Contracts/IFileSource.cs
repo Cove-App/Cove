@@ -13,7 +13,8 @@ public interface IFileSource
 {
     /// <summary>
     /// Returns, in order of preference: the files selected in the Explorer window that was in front
-    /// when the shortcut was pressed; otherwise files copied in the last 2 minutes; otherwise an empty list.
+    /// when the shortcut was pressed; otherwise an empty list. Copied files aren't returned: the Files
+    /// panel's drop zone offers them instead (team decision, F-07).
     /// Call this <b>before</b> Cove's panel takes focus, or the Explorer window is no longer in front.
     /// Never throws for non-Explorer apps; returns an empty list instead.
     /// </summary>
