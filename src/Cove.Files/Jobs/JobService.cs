@@ -177,7 +177,7 @@ public sealed class JobService : IJobService
     // they can contain the user's file paths, which is fine: the user chose to copy them.
     private void CopyDetails(Job job, Exception error)
     {
-        string details = $"Cove {job.Kind} job, {job.InputFiles.Count} file(s){Environment.NewLine}{error}";
+        string details = $"Cove {job.Kind} job, {job.InputFiles.Count} file(s){Environment.NewLine}{error}{ExtraDetails(error)}";
         string message;
         try
         {
@@ -192,6 +192,19 @@ public sealed class JobService : IJobService
         }
 
         _bus.Publish(new CoveEvent(DetailsCopiedEventType, SourceId, AlertPriority.FilesCopied, message));
+    }
+
+    // What a tool said about the failure, kept in the error's Data rather than its message so it stays
+    // out of the logs (e.g. ffmpeg's last lines, which can name files). Exception.ToString leaves Data out.
+    private static string ExtraDetails(Exception error)
+    {
+        var extra = new System.Text.StringBuilder();
+        foreach (System.Collections.DictionaryEntry entry in error.Data)
+        {
+            extra.Append(Environment.NewLine).Append(entry.Key).Append(':').Append(Environment.NewLine).Append(entry.Value);
+        }
+
+        return extra.ToString();
     }
 
     private void PublishCancelled(Guid jobId)
