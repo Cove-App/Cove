@@ -14,6 +14,13 @@ public interface IAlertDisplay
     /// <summary>The user clicked a button on the alert that's showing.</summary>
     event EventHandler<CoveAction>? ActionClicked;
 
+    /// <summary>
+    /// The mouse moved onto the alert that's showing (true) or left it (false). Every alert starts
+    /// without the mouse on it: one that appears under a mouse that isn't moving isn't being read, so it
+    /// counts only once the mouse moves.
+    /// </summary>
+    event EventHandler<bool>? AlertHoverChanged;
+
     /// <summary>Shows the alert without taking focus, in place of any alert already showing.</summary>
     /// <returns>False while a panel is open: nothing is shown.</returns>
     bool ShowAlert(CoveEvent alert);
