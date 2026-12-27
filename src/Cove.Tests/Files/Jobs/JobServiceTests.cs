@@ -78,6 +78,81 @@ public sealed class JobServiceTests
     }
 
     [Fact]
+    public async Task AFailedJob_ExplainsWhy_AndOffersRetryAndCopyDetails()
+    {
+        var bus = new RecordingEventBus();
+        var service = new JobService(bus, [new FakeJobRunner { ShouldFail = true }], new FailureExplainer(), _ => { });
+        Task ended = WaitForEndedJobsAsync(bus, 1);
+
+        service.Start(FakeJob(1));
+        await ended;
+
+        var failed = Assert.Single(bus.Events, e => e.Type == JobEventTypes.Failed);
+        Assert.Equal("Couldn't convert photo1.png", failed.Message);
+        Assert.Equal(failed.Message, failed.GetData<JobResult>()?.ErrorMessage);
+        Assert.Equal(new[] { "Retry", "Copy details" }, failed.Actions.Select(a => a.Label));
+    }
+
+    [Fact]
+    public async Task Retry_RunsTheSameJobAgain()
+    {
+        var bus = new RecordingEventBus();
+        var runner = new FakeJobRunner { ShouldFail = true };
+        var service = new JobService(bus, [runner], new FailureExplainer(), _ => { });
+        Task firstEnded = WaitForEndedJobsAsync(bus, 1);
+        service.Start(FakeJob(1));
+        await firstEnded;
+        var failed = Assert.Single(bus.Events, e => e.Type == JobEventTypes.Failed);
+
+        Task bothEnded = WaitForEndedJobsAsync(bus, 1);
+        await failed.Actions.Single(a => a.Label == "Retry").InvokeAsync();
+        await bothEnded;
+
+        Assert.Equal(2, runner.StartedCount);
+        Assert.Equal(2, bus.Events.Count(e => e.Type == JobEventTypes.Failed));
+    }
+
+    [Fact]
+    public async Task CopyDetails_CopiesTheTechnicalError_AndSaysSo()
+    {
+        var bus = new RecordingEventBus();
+        string? copied = null;
+        var service = new JobService(bus, [new FakeJobRunner { ShouldFail = true }], new FailureExplainer(), text => copied = text);
+        Task ended = WaitForEndedJobsAsync(bus, 1);
+        service.Start(FakeJob(1));
+        await ended;
+        var failed = Assert.Single(bus.Events, e => e.Type == JobEventTypes.Failed);
+
+        await failed.Actions.Single(a => a.Label == "Copy details").InvokeAsync();
+
+        Assert.NotNull(copied);
+        Assert.Contains("InvalidOperationException", copied);
+        Assert.Contains("Fake failure for tests.", copied);
+        var confirmation = Assert.Single(bus.Events, e => e.Type == JobService.DetailsCopiedEventType);
+        Assert.Equal("Error details copied", confirmation.Message);
+    }
+
+    [Fact]
+    public async Task CopyDetails_SaysSo_WhenTheClipboardIsBusy()
+    {
+        var bus = new RecordingEventBus();
+        var service = new JobService(
+            bus,
+            [new FakeJobRunner { ShouldFail = true }],
+            new FailureExplainer(),
+            _ => throw new System.Runtime.InteropServices.COMException("OpenClipboard failed"));
+        Task ended = WaitForEndedJobsAsync(bus, 1);
+        service.Start(FakeJob(1));
+        await ended;
+        var failed = Assert.Single(bus.Events, e => e.Type == JobEventTypes.Failed);
+
+        await failed.Actions.Single(a => a.Label == "Copy details").InvokeAsync();
+
+        var confirmation = Assert.Single(bus.Events, e => e.Type == JobService.DetailsCopiedEventType);
+        Assert.Equal("Couldn't copy the details. Try again", confirmation.Message);
+    }
+
+    [Fact]
     public async Task AJobWithNoRunnerForItsKind_Fails()
     {
         var bus = new RecordingEventBus();
