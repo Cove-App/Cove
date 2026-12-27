@@ -177,10 +177,28 @@ public partial class App : Application
 
     // What the file engine can do so far. A card that adds an action adds its runner here (and in
     // Cove.Cli), and switches it on in the Files panel in CanDo, just below.
-    private static IJobRunner[] CreateJobRunners() => [new ConvertJobRunner([new ImageConverter()])];
+    private static IJobRunner[] CreateJobRunners() => [new ConvertJobRunner([new ImageConverter(), new MediaConverter()])];
+
+    // Without ffmpeg every video would fail, and Retry could never help, so the panel doesn't offer them.
+    // Looked up once: the panel asks about every file, each time something changes.
+    private static readonly Lazy<bool> HasFfmpeg = new(() =>
+    {
+        var found = FfmpegLocator.Find() is not null;
+        if (!found)
+        {
+            Log.Warning("ffmpeg wasn't found, so video and audio can't be converted (see tools/README.md)");
+        }
+
+        return found;
+    });
 
     // Everything else is greyed out in the panel, or says "Can't convert".
-    private static bool CanDo(JobKind action, FileKind kind) => (action, kind) is (JobKind.Convert, FileKind.Photo);
+    private static bool CanDo(JobKind action, FileKind kind) => (action, kind) switch
+    {
+        (JobKind.Convert, FileKind.Photo) => true,
+        (JobKind.Convert, FileKind.Video or FileKind.Audio) => HasFfmpeg.Value,
+        _ => false,
+    };
 
     // async void: called once from OnStartup, so everything in it is caught and logged (CLAUDE.md 10.2).
     private static async void StartModules(ModuleLoader modules)

@@ -71,6 +71,7 @@ public sealed class RunningJobs : IDisposable
 
         foreach (var job in jobs)
         {
+            ForgetFailedTry(job);
             _batch.Add(_jobs.Start(job), new RunningJob(job));
         }
 
@@ -140,6 +141,16 @@ public sealed class RunningJobs : IDisposable
         _allEnded?.TrySetResult();
     }
 
+    // Retry starts the very same job again. The new try takes the failed one's place, so its files aren't
+    // counted twice while other jobs are still running.
+    private void ForgetFailedTry(Job job)
+    {
+        foreach (var jobId in _batch.Where(other => other.Value.HasEnded && ReferenceEquals(other.Value.Job, job)).Select(other => other.Key).ToList())
+        {
+            _batch.Remove(jobId);
+        }
+    }
+
     private void Update()
     {
         if (_progress is { } progress)
@@ -182,6 +193,8 @@ public sealed class RunningJobs : IDisposable
 
     private sealed class RunningJob(Job job)
     {
+        public Job Job => job;
+
         public JobKind Kind => job.Kind;
 
         public int FileCount => job.InputFiles.Count;
