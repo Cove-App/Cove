@@ -42,7 +42,14 @@ public sealed class MediaModule : IModule
             new MediaControlCommand("next", ["skip"], "Skip to the next song.", () => _source, s => s.NextAsync()),
             new MediaControlCommand("previous", ["back"], "Go back to the previous song.", () => _source, s => s.PreviousAsync()),
         ];
+
+        // The panel reads the current source each time it opens, so it follows the module being
+        // switched off and on.
+        Panels = [new NowPlayingPanel(() => _source, new WindowsAppDetailsReader())];
     }
+
+    /// <inheritdoc />
+    public IReadOnlyList<IPanel> Panels { get; }
 
     /// <inheritdoc />
     public string Id => ModuleId;

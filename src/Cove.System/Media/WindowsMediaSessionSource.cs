@@ -15,8 +15,9 @@ namespace Cove.SystemModules.Media;
 /// <remarks>
 /// <para>
 /// Windows API: <c>GlobalSystemMediaTransportControlsSessionManager</c> in <c>Windows.Media.Control</c>.
-/// It has one "current" session (the player Windows thinks you care about). We watch the manager for the
-/// current session changing, and the current session for song and play/pause changes.
+/// It has one "current" session (the player Windows thinks you care about), which we follow until the
+/// user picks another app with <see cref="SelectPlayer"/>. We watch the manager for sessions opening,
+/// closing or changing, and the followed session for song, play/pause and position changes.
 /// </para>
 /// <para>
 /// Players come and go at any time, so every read handles "no player" and "the player just closed".
@@ -29,14 +30,23 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource
     // misbehaving player from making Cove hold a huge image in memory.
     private const long MaxAlbumArtBytes = 5 * 1024 * 1024;
 
-    // Guards _manager, _session and _disposed: Windows events can arrive on any thread.
+    // Guards _manager, _session, _pickedAppId and _disposed: Windows events can arrive on any thread.
     private readonly object _lock = new();
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
     private GlobalSystemMediaTransportControlsSession? _session;
     private bool _disposed;
 
+    // The app the user picked, or null to follow Windows' current session.
+    private string? _pickedAppId;
+
     /// <inheritdoc />
     public event EventHandler? Changed;
+
+    /// <inheritdoc />
+    public event EventHandler? TimelineChanged;
+
+    /// <inheritdoc />
+    public event EventHandler? PlayersChanged;
 
     /// <inheritdoc />
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -53,7 +63,8 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource
 
             _manager = manager;
             _manager.CurrentSessionChanged += OnCurrentSessionChanged;
-            WatchSession(_manager.GetCurrentSession());
+            _manager.SessionsChanged += OnSessionsChanged;
+            FollowSession();
         }
     }
 
@@ -99,6 +110,91 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource
     }
 
     /// <inheritdoc />
+    public MediaTimeline? ReadTimeline()
+    {
+        GlobalSystemMediaTransportControlsSession? session;
+        lock (_lock)
+        {
+            session = _session;
+        }
+
+        if (session is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var timeline = session.GetTimelineProperties();
+            var playback = session.GetPlaybackInfo();
+            return new MediaTimeline(
+                timeline.Position - timeline.StartTime,
+                timeline.EndTime - timeline.StartTime,
+                playback?.Controls.IsPlaybackPositionEnabled == true,
+                playback?.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
+                timeline.LastUpdatedTime,
+                playback?.PlaybackRate ?? 1);
+        }
+        catch (COMException ex)
+        {
+            Log.Debug(ex, "Media session went away while reading its position");
+            return null;
+        }
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<MediaPlayerInfo> ListPlayers()
+    {
+        lock (_lock)
+        {
+            if (_manager is null)
+            {
+                return [];
+            }
+
+            try
+            {
+                string? selected = _session?.SourceAppUserModelId;
+
+                // One entry per app: the app id is all we have to tell sessions apart.
+                return _manager.GetSessions()
+                    .DistinctBy(session => session.SourceAppUserModelId)
+                    .Select(session => new MediaPlayerInfo(
+                        session.SourceAppUserModelId,
+                        session.GetPlaybackInfo()?.PlaybackStatus
+                            == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
+                        session.SourceAppUserModelId == selected))
+                    .ToList();
+            }
+            catch (COMException ex)
+            {
+                Log.Debug(ex, "A media session went away while listing players");
+                return [];
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public void SelectPlayer(string appId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(appId);
+        lock (_lock)
+        {
+            if (_manager is null || FindSession(appId) is null)
+            {
+                return;
+            }
+
+            _pickedAppId = appId;
+            FollowSession();
+        }
+
+        RaiseChanged();
+        TimelineChanged?.Invoke(this, EventArgs.Empty);
+        PlayersChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <inheritdoc />
     public Task<bool> PlayAsync() => ControlAsync(session => session.TryPlayAsync());
 
     /// <inheritdoc />
@@ -112,8 +208,10 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource
 
     /// <inheritdoc />
     // Windows wants the position in ticks (units of 100 nanoseconds), which is what TimeSpan.Ticks gives.
+    // The song's timeline doesn't always start at zero, so add where it starts (see ReadTimeline).
     public Task<bool> SeekAsync(TimeSpan position) =>
-        ControlAsync(session => session.TryChangePlaybackPositionAsync(position.Ticks));
+        ControlAsync(session => session.TryChangePlaybackPositionAsync(
+            (session.GetTimelineProperties().StartTime + position).Ticks));
 
     /// <summary>Stops listening to Windows.</summary>
     public void Dispose()
@@ -129,6 +227,7 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource
             if (_manager is not null)
             {
                 _manager.CurrentSessionChanged -= OnCurrentSessionChanged;
+                _manager.SessionsChanged -= OnSessionsChanged;
                 _manager = null;
             }
 
@@ -144,6 +243,7 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource
         {
             _session.MediaPropertiesChanged -= OnMediaPropertiesChanged;
             _session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
+            _session.TimelinePropertiesChanged -= OnTimelinePropertiesChanged;
         }
 
         _session = session;
@@ -152,11 +252,42 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource
         {
             _session.MediaPropertiesChanged += OnMediaPropertiesChanged;
             _session.PlaybackInfoChanged += OnPlaybackInfoChanged;
+            _session.TimelinePropertiesChanged += OnTimelinePropertiesChanged;
         }
     }
 
+    // Watches the picked app's session, or Windows' current one if nothing is picked or the picked
+    // app has closed. Call only while holding _lock.
+    private void FollowSession()
+    {
+        if (_manager is null)
+        {
+            return;
+        }
+
+        var picked = _pickedAppId is null ? null : FindSession(_pickedAppId);
+        if (picked is null)
+        {
+            _pickedAppId = null;
+        }
+
+        WatchSession(picked ?? _manager.GetCurrentSession());
+    }
+
+    private GlobalSystemMediaTransportControlsSession? FindSession(string appId) =>
+        _manager?.GetSessions().FirstOrDefault(session => session.SourceAppUserModelId == appId);
+
     private void OnCurrentSessionChanged(
-        GlobalSystemMediaTransportControlsSessionManager sender, CurrentSessionChangedEventArgs args)
+        GlobalSystemMediaTransportControlsSessionManager sender, CurrentSessionChangedEventArgs args) => Refollow();
+
+    private void OnSessionsChanged(
+        GlobalSystemMediaTransportControlsSessionManager sender, SessionsChangedEventArgs args)
+    {
+        Refollow();
+        PlayersChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void Refollow()
     {
         lock (_lock)
         {
@@ -165,11 +296,16 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource
                 return;
             }
 
-            WatchSession(sender.GetCurrentSession());
+            FollowSession();
         }
 
         RaiseChanged();
+        TimelineChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    private void OnTimelinePropertiesChanged(
+        GlobalSystemMediaTransportControlsSession sender, TimelinePropertiesChangedEventArgs args) =>
+        TimelineChanged?.Invoke(this, EventArgs.Empty);
 
     private void OnMediaPropertiesChanged(
         GlobalSystemMediaTransportControlsSession sender, MediaPropertiesChangedEventArgs args) => RaiseChanged();
