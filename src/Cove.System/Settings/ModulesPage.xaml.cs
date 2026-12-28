@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 
 namespace Cove.SystemModules.Settings;
@@ -8,5 +9,14 @@ public sealed partial class ModulesPage : Page
     public ModulesPage()
     {
         InitializeComponent();
+
+        // Each time the page is shown: the side menu makes pages without their data.
+        Loaded += (_, _) =>
+        {
+            if (Window.GetWindow(this) is SettingsWindow window)
+            {
+                DataContext = window.Modules;
+            }
+        };
     }
 }

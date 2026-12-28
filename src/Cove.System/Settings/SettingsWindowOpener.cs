@@ -1,6 +1,7 @@
 using System.Windows;
 using Cove.Core.Contracts;
 using Cove.Core.Modules;
+using Cove.SystemModules.Shortcuts;
 
 namespace Cove.SystemModules.Settings;
 
@@ -8,7 +9,11 @@ namespace Cove.SystemModules.Settings;
 /// Opens the Settings window, or brings the open one to the front, and remembers its size and position.
 /// Use on the UI thread.
 /// </summary>
-public sealed class SettingsWindowOpener(ModuleLoader modules, ISettingsStore settings, IEventBus bus)
+public sealed class SettingsWindowOpener(
+    ModuleLoader modules,
+    ISettingsStore settings,
+    IEventBus bus,
+    ShortcutService shortcuts)
 {
     private SettingsWindow? _window;
 
@@ -29,8 +34,9 @@ public sealed class SettingsWindowOpener(ModuleLoader modules, ISettingsStore se
 
     private SettingsWindow Create()
     {
-        var model = new ModulesViewModel(modules.Modules, settings, modules.GetState, bus);
-        var window = new SettingsWindow(model);
+        var modulesPage = new ModulesViewModel(modules.Modules, settings, modules.GetState, bus);
+        var shortcutsPage = new ShortcutsViewModel(shortcuts, settings, bus);
+        var window = new SettingsWindow(modulesPage, shortcutsPage);
 
         var saved = settings.Get<WindowPlacementSettings>(WindowPlacementSettings.SectionId);
         var screen = new Rect(
@@ -55,7 +61,8 @@ public sealed class SettingsWindowOpener(ModuleLoader modules, ISettingsStore se
         window.Closing += (_, _) => SavePlacement(window);
         window.Closed += (_, _) =>
         {
-            model.Dispose();
+            modulesPage.Dispose();
+            shortcutsPage.Dispose();
             _window = null;
         };
         return window;

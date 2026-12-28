@@ -163,9 +163,96 @@ public sealed class ShortcutServiceTests : IDisposable
         Assert.DoesNotContain(_bus.Events, e => e.Type == CoveEventTypes.ShortcutConflict);
     }
 
+    // ── Switching off and pausing ─────────────────────────
+
+    [Fact]
+    public void SwitchingAShortcutOff_ReleasesItsKeys_AndOnAgainRegistersThem()
+    {
+        _service.Register("files", "Ctrl+Alt+D", OnPressed);
+
+        SetOn("files", false);
+        Assert.False(_registrar.Press("Ctrl+Alt+D"));
+
+        SetOn("files", true);
+        Assert.True(_registrar.Press("Ctrl+Alt+D"));
+    }
+
+    [Fact]
+    public void ASwitchedOffShortcut_IsNotRegisteredAtStartup()
+    {
+        SetOn("files", false);
+
+        _service.Register("files", "Ctrl+Alt+D", OnPressed);
+
+        Assert.Equal(0, _registrar.Attempts);
+        Assert.True(_service.IsRegistered("files"));
+        Assert.False(_service.IsRegistered("timer"));
+    }
+
+    [Fact]
+    public void SwitchingAConflictingShortcutOff_ClearsTheConflict()
+    {
+        _registrar.TakenByOtherApps.Add(KeyCombination.Parse("Ctrl+Alt+D"));
+        _service.Register("files", "Ctrl+Alt+D", OnPressed);
+
+        SetOn("files", false);
+
+        Assert.Empty(Saved().Conflicts);
+    }
+
+    [Fact]
+    public void Pausing_ReleasesEveryShortcut_UntilDisposed()
+    {
+        _service.Register("files", "Ctrl+Alt+D", OnPressed);
+        _service.Register("menu", "Ctrl+Alt+Space", OnPressed);
+
+        var pause = _service.Pause();
+        Assert.Empty(_registrar.Registered);
+
+        pause.Dispose();
+        Assert.Equal(2, _registrar.Registered.Count);
+    }
+
+    [Fact]
+    public void KeysChangedWhilePaused_WorkAfterwards()
+    {
+        _service.Register("files", "Ctrl+Alt+D", OnPressed);
+        var pause = _service.Pause();
+
+        SaveUserKeys("files", "Ctrl+Alt+F");
+        Assert.Empty(_registrar.Registered);
+        pause.Dispose();
+
+        Assert.True(_registrar.Press("Ctrl+Alt+F"));
+    }
+
+    [Fact]
+    public void Resuming_DoesNotRepeatAConflictAlert()
+    {
+        _registrar.TakenByOtherApps.Add(KeyCombination.Parse("Ctrl+Alt+D"));
+        _service.Register("files", "Ctrl+Alt+D", OnPressed);
+
+        _service.Pause().Dispose();
+
+        Assert.Single(_bus.Events, e => e.Type == CoveEventTypes.ShortcutConflict);
+        Assert.Contains("files", Saved().Conflicts);
+    }
+
     // ── Helpers ───────────────────────────────────────────
 
     private void OnPressed() => _pressed++;
+
+    private void SetOn(string name, bool isOn)
+    {
+        var settings = Saved();
+        settings.Disabled.Remove(name);
+        if (!isOn)
+        {
+            settings.Disabled.Add(name);
+        }
+
+        _settings.Save(ShortcutSettings.SectionId, settings);
+    }
 
     private ShortcutSettings Saved() => _settings.Get<ShortcutSettings>(ShortcutSettings.SectionId);
 

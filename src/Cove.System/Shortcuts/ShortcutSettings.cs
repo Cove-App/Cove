@@ -2,7 +2,8 @@ namespace Cove.SystemModules.Shortcuts;
 
 /// <summary>
 /// The user's shortcut choices, saved through <c>ISettingsStore</c> under <see cref="SectionId"/>.
-/// The Shortcuts page (S-09) edits <see cref="Keys"/> and shows <see cref="Conflicts"/>.
+/// The Shortcuts page (S-09) edits <see cref="Keys"/> and <see cref="Disabled"/>, and shows
+/// <see cref="Conflicts"/>.
 /// </summary>
 /// <remarks>
 /// Only shortcuts the user changed are stored in <see cref="Keys"/>. A shortcut with no entry uses its
@@ -18,4 +19,7 @@ public sealed class ShortcutSettings
 
     /// <summary>Names of shortcuts whose keys are taken by another app, so they aren't working right now.</summary>
     public List<string> Conflicts { get; set; } = new();
+
+    /// <summary>Names of shortcuts the user switched off. Their keys are kept for later.</summary>
+    public List<string> Disabled { get; set; } = new();
 }
