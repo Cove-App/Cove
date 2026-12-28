@@ -16,6 +16,10 @@ namespace Cove.SystemModules.Shortcuts;
 /// A conflict publishes <see cref="CoveEventTypes.ShortcutConflict"/> with the shortcut's name (string)
 /// as its data, and adds the name to <see cref="ShortcutSettings.Conflicts"/>.
 /// </para>
+/// <para>
+/// A shortcut in <see cref="ShortcutSettings.Disabled"/> is remembered but not registered, so its keys
+/// go to other apps.
+/// </para>
 /// </remarks>
 public sealed class ShortcutService : IShortcutService, IDisposable
 {
@@ -26,6 +30,7 @@ public sealed class ShortcutService : IShortcutService, IDisposable
     private readonly IEventBus _bus;
     private readonly IDisposable _settingsSubscription;
     private readonly Dictionary<string, Entry> _entries = new();
+    private int _pauses;
     private bool _disposed;
 
     /// <summary>Creates the service. Dispose it when Cove quits to release every shortcut.</summary>
@@ -59,9 +64,29 @@ public sealed class ShortcutService : IShortcutService, IDisposable
 
         var entry = new Entry(name, defaults, action);
         _entries.Add(name, entry);
-        Apply(entry, ChosenKeys(entry, _settings.Get<ShortcutSettings>(ShortcutSettings.SectionId)));
+        var settings = _settings.Get<ShortcutSettings>(ShortcutSettings.SectionId);
+        Apply(entry, ChosenKeys(entry, settings), IsOn(entry, settings));
 
         return new Registration(() => Unregister(name));
+    }
+
+    /// <summary>Whether a module has asked for the shortcut called <paramref name="name"/>.</summary>
+    public bool IsRegistered(string name) => _entries.ContainsKey(name);
+
+    /// <summary>
+    /// Releases every shortcut until the returned object is disposed. The Shortcuts page uses it while
+    /// recording: otherwise pressing one of Cove's own combinations would run it, not reach the page.
+    /// </summary>
+    public IDisposable Pause()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _pauses++;
+        foreach (var entry in _entries.Values)
+        {
+            Release(entry);
+        }
+
+        return new Registration(Resume);
     }
 
     /// <summary>Releases every shortcut and stops listening for Settings changes.</summary>
@@ -99,22 +124,56 @@ public sealed class ShortcutService : IShortcutService, IDisposable
         return entry.DefaultKeys;
     }
 
-    // Releases the entry's current keys (if any) and tries to register the new ones.
-    private void Apply(Entry entry, KeyCombination keys)
+    private static bool IsOn(Entry entry, ShortcutSettings settings) => !settings.Disabled.Contains(entry.Name);
+
+    private static void Release(Entry entry)
     {
         entry.Registration?.Dispose();
-        entry.Keys = keys;
-        entry.Registration = _registrar.TryRegister(keys, entry.Action);
+        entry.Registration = null;
+    }
 
-        if (entry.Registration is null)
+    // Releases the entry's current keys (if any) and, if it's switched on, tries to register the new ones.
+    private void Apply(Entry entry, KeyCombination keys, bool isOn)
+    {
+        Release(entry);
+        entry.Keys = keys;
+        entry.IsOn = isOn;
+
+        // While paused, Resume registers it.
+        if (_pauses > 0)
+        {
+            return;
+        }
+
+        if (isOn)
+        {
+            entry.Registration = _registrar.TryRegister(keys, entry.Action);
+        }
+
+        bool isConflict = isOn && entry.Registration is null;
+
+        // Only news is announced, so pausing and resuming doesn't repeat an alert the user has had.
+        if (isConflict && entry.ConflictingKeys != keys)
         {
             Log.Warning("Shortcut {Name} couldn't use {Keys}: another app owns them", entry.Name, keys);
             PublishConflict(entry.Name, keys);
-            MarkConflict(entry.Name, isConflict: true);
         }
-        else
+
+        entry.ConflictingKeys = isConflict ? keys : null;
+        MarkConflict(entry.Name, isConflict);
+    }
+
+    private void Resume()
+    {
+        if (_disposed || --_pauses > 0)
         {
-            MarkConflict(entry.Name, isConflict: false);
+            return;
+        }
+
+        var settings = _settings.Get<ShortcutSettings>(ShortcutSettings.SectionId);
+        foreach (var entry in _entries.Values.ToList())
+        {
+            Apply(entry, ChosenKeys(entry, settings), IsOn(entry, settings));
         }
     }
 
@@ -155,8 +214,8 @@ public sealed class ShortcutService : IShortcutService, IDisposable
         }
     }
 
-    // Runs on the UI thread (the bus delivers there). Re-registers only shortcuts whose keys changed,
-    // so saving the conflict list doesn't re-register everything.
+    // Runs on the UI thread (the bus delivers there). Re-registers only shortcuts whose keys or switch
+    // changed, so saving the conflict list doesn't re-register everything.
     private void OnSettingsChanged(CoveEvent coveEvent)
     {
         if (_disposed || coveEvent.GetData<string>() != ShortcutSettings.SectionId)
@@ -168,10 +227,11 @@ public sealed class ShortcutService : IShortcutService, IDisposable
         foreach (var entry in _entries.Values.ToList())
         {
             var keys = ChosenKeys(entry, settings);
-            if (keys != entry.Keys)
+            bool isOn = IsOn(entry, settings);
+            if (keys != entry.Keys || isOn != entry.IsOn)
             {
-                Log.Information("Shortcut {Name} changed from {Old} to {New}", entry.Name, entry.Keys, keys);
-                Apply(entry, keys);
+                Log.Information("Shortcut {Name} is now {Keys}, switched {State}", entry.Name, keys, isOn ? "on" : "off");
+                Apply(entry, keys, isOn);
             }
         }
     }
@@ -192,10 +252,16 @@ public sealed class ShortcutService : IShortcutService, IDisposable
 
         public Action Action { get; } = action;
 
-        // The keys in use (or tried, when they conflict) and their registration (null when conflicting).
+        // The user's choices as last applied, and the registration: null when the shortcut is switched
+        // off, paused or conflicting.
         public KeyCombination? Keys { get; set; }
 
+        public bool IsOn { get; set; }
+
         public IDisposable? Registration { get; set; }
+
+        // The keys last reported as taken, or null if the last try worked.
+        public KeyCombination? ConflictingKeys { get; set; }
     }
 
     private sealed class Registration(Action onDispose) : IDisposable

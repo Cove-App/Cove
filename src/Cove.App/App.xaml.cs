@@ -110,10 +110,9 @@ public partial class App : Application
         // Turns events that carry a message into alerts on the pill.
         _alertQueue = new AlertQueue(_bus, _pillController, uiThread);
 
-        // Settings (S-08): from the tray or "," in the Menu. A module switched off there takes its
-        // alerts with it.
-        _settingsWindow = new SettingsWindowOpener(_modules, _settings, _bus);
-        _pillController.SettingsRequested += (_, _) => _settingsWindow.Show();
+        // Settings (S-08): from the tray or "," in the Menu. The opener is made further down, after the
+        // shortcut service it needs. A module switched off there takes its alerts with it.
+        _pillController.SettingsRequested += (_, _) => _settingsWindow?.Show();
         _bus.Subscribe(CoveEventTypes.SettingsChanged, OnModuleSwitchesChanged);
 
         // The file engine. After the alert queue, which has to hear first that a job ended (RunningJobs).
@@ -133,6 +132,7 @@ public partial class App : Application
         _shortcuts.Register("menu", DefaultShortcuts.Menu, ToggleMenu);
         _shortcuts.Register("files", DefaultShortcuts.Files, () => TogglePanel(FilesPanel.PanelId, _fileSource.GetCurrentFiles));
         _shortcuts.Register("media", DefaultShortcuts.Media, () => TogglePanel(NowPlayingPanel.PanelId));
+        _settingsWindow = new SettingsWindowOpener(_modules, _settings, _bus, _shortcuts);
 #if DEBUG
         AddTestAlertsMenuItem();
 #endif
