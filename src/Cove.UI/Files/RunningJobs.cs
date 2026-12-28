@@ -84,6 +84,24 @@ public sealed class RunningJobs : IDisposable
         _display.ShowProgress(_progress);
     }
 
+    /// <summary>Stops everything that's running, as the pill's cancel button does.</summary>
+    /// <returns>False if nothing was running.</returns>
+    public bool Cancel()
+    {
+        if (_progress is not { } progress)
+        {
+            return false;
+        }
+
+        // Greyed out means they're already stopping.
+        if (progress.CancelCommand.CanExecute(null))
+        {
+            progress.CancelCommand.Execute(null);
+        }
+
+        return true;
+    }
+
     /// <summary>
     /// Cancels everything and waits until it has stopped, so no half-written file is left behind when
     /// Cove quits. Gives up after <paramref name="limit"/>. Nothing can be started afterwards.

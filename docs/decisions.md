@@ -2,6 +2,7 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-28 — The command bar's last 20 commands are kept after a restart, in Cove's settings file; only typed ones, never speech — Qadeer (Lead)
 - 2026-12-27 — The Shortcuts page lists all seven shortcuts, with those not built yet greyed out — David (System modules)
 - 2026-12-27 — A shortcut is switched off with a switch that keeps its keys, and the Menu shortcut can be switched off too — David (System modules)
 - 2026-12-27 — Recording refuses keys another Cove shortcut has, even one that's off or not built, and new keys work as soon as they're pressed — David (System modules)

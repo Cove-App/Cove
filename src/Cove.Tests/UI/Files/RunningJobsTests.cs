@@ -106,6 +106,26 @@ public sealed class RunningJobsTests : IDisposable
     }
 
     [Fact]
+    public async Task TheCancelCommand_DoesWhatThePillsButtonDoes()
+    {
+        var command = new CancelJobsCommand(_running.Cancel);
+        Assert.Equal(CommandResult.Fail("Nothing is running"), await command.RunAsync(string.Empty, CancellationToken.None));
+
+        _running.Start([Convert("a.heic"), Convert("clip.mp4")]);
+        Assert.Equal(CommandResult.Ok(), await command.RunAsync(string.Empty, CancellationToken.None));
+        Assert.Equal(_service.Started.Select(started => started.Id), _service.Cancelled);
+        Assert.False(Shown.CancelCommand.CanExecute(null)); // greyed out, as after a click
+
+        // Again before they've stopped: nothing is cancelled twice.
+        Assert.True((await command.RunAsync(string.Empty, CancellationToken.None)).Succeeded);
+        Assert.Equal(2, _service.Cancelled.Count);
+
+        End(0, JobEventTypes.Cancelled);
+        End(1, JobEventTypes.Cancelled);
+        Assert.False((await command.RunAsync(string.Empty, CancellationToken.None)).Succeeded);
+    }
+
+    [Fact]
     public void JobsStartedLater_JoinTheOnesStillRunning()
     {
         _running.Start([Convert("a.heic")]);
