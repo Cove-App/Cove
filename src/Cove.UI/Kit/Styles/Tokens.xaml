@@ -30,6 +30,9 @@
   <sys:Double x:Key="TileWidth">54</sys:Double>
   <sys:Double x:Key="TileHeight">52</sys:Double>
   <Thickness x:Key="TileMargin">2,0</Thickness>
+  <!-- The Menu's tiles are narrower and closer together, so that seven fill MenuWidth. -->
+  <sys:Double x:Key="MenuTileWidth">48</sys:Double>
+  <Thickness x:Key="MenuTileMargin">1,0</Thickness>
   <CornerRadius x:Key="TileCornerRadius">8</CornerRadius>
   <Thickness x:Key="TileFocusRingThickness">2</Thickness>
   <sys:Double x:Key="TileGlyphSize">18</sys:Double>

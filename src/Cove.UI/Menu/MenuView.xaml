@@ -1,0 +1,8 @@
+<!-- The Cove key Menu (SPEC.md §6): a strip of tiles, which the code-behind adds from MenuTiles. -->
+<UserControl x:Class="Cove.UI.Menu.MenuView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:kit="clr-namespace:Cove.UI.Kit"
+             Focusable="False">
+  <kit:KeyTipStrip x:Name="Strip" AutomationProperties.Name="Menu" />
+</UserControl>

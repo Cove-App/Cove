@@ -19,9 +19,8 @@ namespace Cove.SystemModules.Shortcuts;
 /// See "RegisterHotKey function" in Microsoft's docs.
 /// </para>
 /// <para>
-/// The window is a hidden, message-only window (it's never shown, it only receives messages), the
-/// same technique as Cove.UI's DebugHotKey. Create and use this on the UI thread: Windows ties each
-/// hotkey to the thread that owns the window.
+/// The window is a hidden, message-only window (it's never shown, it only receives messages).
+/// Create and use this on the UI thread: Windows ties each hotkey to the thread that owns the window.
 /// </para>
 /// </remarks>
 public sealed class Win32HotKeyRegistrar : IHotKeyRegistrar

@@ -12,6 +12,9 @@ public sealed class KeyTipStripTests
     [InlineData(Key.D1, "Convert")]
     [InlineData(Key.NumPad1, "Convert")]
     [InlineData(Key.M, "Media")]
+    [InlineData(Key.OemComma, "Settings")]
+    [InlineData(Key.OemQuestion, "Type")]
+    [InlineData(Key.Divide, "Type")]
     public void ATilesKey_PressesIt(Key key, string expected)
     {
         var (pressed, handled) = Press(key);
@@ -57,6 +60,8 @@ public sealed class KeyTipStripTests
             {
                 new KeyTipTile { Label = "Convert", KeyTip = "1" },
                 new KeyTipTile { Label = "Media", KeyTip = "M" },
+                new KeyTipTile { Label = "Settings", KeyTip = "," },
+                new KeyTipTile { Label = "Type", KeyTip = "/" },
                 new KeyTipTile { Label = "Shelf", KeyTip = "5", IsEnabled = false },
             })
             {

@@ -36,6 +36,13 @@
     <Setter Property="Padding" Value="{StaticResource PillProgressPadding}" />
   </Style>
 
+  <!-- Menu: a strip as wide as its tiles, so the design's seven make it MenuWidth. -->
+  <Style x:Key="PillMenuSurfaceStyle" TargetType="kit:CapsuleBorder" BasedOn="{StaticResource PillSurfaceStyle}">
+    <Setter Property="Height" Value="{StaticResource MenuHeight}" />
+    <Setter Property="Padding" Value="{StaticResource StripPadding}" />
+    <Setter Property="MaxCornerRadius" Value="{StaticResource StripCornerRadius}" />
+  </Style>
+
   <!-- Panel: a rounded rectangle that fits its content within the design's limits. -->
   <Style x:Key="PillPanelSurfaceStyle" TargetType="kit:CapsuleBorder" BasedOn="{StaticResource PillSurfaceStyle}">
     <Setter Property="MinWidth" Value="{StaticResource PanelMinWidth}" />

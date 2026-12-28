@@ -3,9 +3,8 @@ using Cove.Core.Contracts;
 namespace Cove.UI.Kit.Gallery;
 
 /// <summary>
-/// The hidden "kit" panel: every control in the UI kit, and two sample panels built from them, for
-/// teammates to copy from (KitPanelView.xaml). Debug builds open it with Ctrl+Alt+Shift+P; it's never
-/// in the Menu.
+/// The "kit" panel: every control in the UI kit, and two sample panels built from them, for
+/// teammates to copy from (KitPanelView.xaml). Only Debug builds have it: K in the Menu.
 /// </summary>
 public sealed class KitPanel : IPanel
 {

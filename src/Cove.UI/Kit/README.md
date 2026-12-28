@@ -2,7 +2,7 @@
 
 Build every panel from these pieces. They follow Windows' light and dark mode and accent colour, and they already have keyboard focus and screen-reader support.
 
-**See them live:** run a Debug build and press **Ctrl+Alt+Shift+P**. **Copy from:** [Gallery/KitPanelView.xaml](Gallery/KitPanelView.xaml), which has every control and two sample panels (Now Playing and Convert).
+**See them live:** run a Debug build, press **Ctrl+Alt+Space**, then **K**. **Copy from:** [Gallery/KitPanelView.xaml](Gallery/KitPanelView.xaml), which has every control and two sample panels (Now Playing and Convert).
 
 ## A panel in short
 

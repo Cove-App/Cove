@@ -13,6 +13,7 @@ public static class PillStateExtensions
         PillState.Hidden => false,
         PillState.Alert => false,
         PillState.Progress => false,
+        PillState.Menu => true,
         PillState.Panel => true,
         _ => throw new ArgumentOutOfRangeException(nameof(state), state, "This pill state doesn't say whether it takes focus."),
     };
