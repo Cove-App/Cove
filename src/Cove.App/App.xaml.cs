@@ -102,7 +102,7 @@ public partial class App : Application
 
         // The modules, with the panels they add to the pill. None is on until StartModules, below.
         _settings = new JsonSettingsStore(JsonSettingsStore.DefaultFilePath, _bus);
-        _modules = new ModuleLoader(CreateModules(_bus), _settings, _bus);
+        _modules = new ModuleLoader(CreateModules(_bus, ConvertDownload), _settings, _bus);
         _pillController = new PillController(_pill, CreatePanels(_modules), IsOn);
 
         // Turns events that carry a message into alerts on the pill.
@@ -181,8 +181,13 @@ public partial class App : Application
     }
 
     // Every module Cove runs.
-    private static IModule[] CreateModules(IEventBus bus) =>
-        [new FilesModule(bus), new QuietModule(bus), new MediaModule(bus)];
+    private static IModule[] CreateModules(IEventBus bus, Action<string> convertDownload) =>
+        [new FilesModule(bus, convertDownload), new QuietModule(bus), new MediaModule(bus)];
+
+    // A download alert's "Convert": the Files panel with that file, on Convert (S-07). The Files module
+    // can't reference the panel (CLAUDE.md 8.1), so the two are connected here.
+    private void ConvertDownload(string path) =>
+        _pillController?.OpenPanel(FilesPanel.PanelId, new FilesPanelRequest(JobKind.Convert, [path]));
 
     // What the file engine can do so far. A card that adds an action adds its runner here (and in
     // Cove.Cli), and switches it on in the Files panel in CanDo, just below.

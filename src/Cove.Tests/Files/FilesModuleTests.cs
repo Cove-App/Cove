@@ -50,14 +50,41 @@ public sealed class FilesModuleTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Screenshot_PublishesStraightAway_WithoutAnAlert()
+    public void Screenshot_PublishesStraightAway_WithItsAlertAndNoButton()
     {
         _screenshots.Arrive(@"C:\Users\Test\Pictures\Screenshots\Screenshot 2026-11-28.png");
 
         var arrived = Assert.Single(_bus.Events);
-        Assert.Null(arrived.Message);
+        Assert.Equal("Screenshot saved", arrived.Message);
+        Assert.Empty(arrived.Actions);
         Assert.Equal(AlertPriority.ScreenshotSaved, arrived.Priority);
         Assert.Equal(FileArrivalKind.Screenshot, arrived.GetData<FileArrival>()?.Kind);
+    }
+
+    [Fact]
+    public async Task AHeicDownload_HasAConvertButton_ForThatFile()
+    {
+        var converted = await UseModuleThatConverts();
+
+        _downloads.Arrive(@"C:\Users\Test\Downloads\IMG_2041.HEIC");
+        var action = Assert.Single(Assert.Single(_bus.Events).Actions);
+        await action.InvokeAsync();
+
+        Assert.Equal("Convert", action.Label);
+        Assert.Equal<string>([@"C:\Users\Test\Downloads\IMG_2041.HEIC"], converted);
+    }
+
+    [Theory]
+    [InlineData("photo.jpg")]
+    [InlineData("Essay.docx")]
+    [InlineData("clip.mp4")]
+    public async Task OtherDownloads_HaveNoButtonYet(string name)
+    {
+        await UseModuleThatConverts();
+
+        _downloads.Arrive($@"C:\Users\Test\Downloads\{name}");
+
+        Assert.Empty(Assert.Single(_bus.Events).Actions);
     }
 
     [Fact]
@@ -91,6 +118,16 @@ public sealed class FilesModuleTests : IAsyncLifetime
         await _module.EnableAsync(CancellationToken.None);
 
         Assert.Equal(2, _foldersLookedUp);
+    }
+
+    // Swaps in a module with a Convert button; returns the paths that button was asked to convert.
+    private async Task<List<string>> UseModuleThatConverts()
+    {
+        var converted = new List<string>();
+        await _module.DisableAsync();
+        _module = new FilesModule(_bus, FindFolders, Watch, converted.Add);
+        await _module.EnableAsync(CancellationToken.None);
+        return converted;
     }
 
     private (string Downloads, string Screenshots) FindFolders()

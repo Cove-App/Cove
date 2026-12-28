@@ -65,6 +65,16 @@ public sealed class FilesPanelTests
         Assert.Equal(new[] { Photo }, panel.FilesForMenu(selection: null));
     });
 
+    [Fact]
+    public void OpenWithARequest_LoadsTheFiles_WithTheActionPicked() => Run(() =>
+    {
+        var list = Open(NewPanel(), new FilesPanelRequest(JobKind.Convert, [Photo]));
+
+        Assert.Equal(new[] { Photo }, list.Files.Select(file => file.FullPath));
+        Assert.Equal(JobKind.Convert, list.Action);
+        Assert.Equal(FilesStep.Files, list.Step);
+    });
+
     // File sizes come back on this thread's message loop, which never runs, so they stay unread.
     private static void Run(Action test) => StaThread.Run(() =>
     {
