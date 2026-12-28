@@ -35,6 +35,14 @@ public static class Glyphs
     public const string Shelf = "\uE7B8";
     public const string Upload = "\uE898";
 
+    // The Menu's tiles; MenuTiles says which goes where. The font has no box with a slash in it, as the
+    // board draws for typing a command, so that one is its command prompt.
+    public const string CommandPrompt = "\uE756";
+    public const string Folder = "\uED25";
+    public const string OtherPanel = "\uE74C";
+    public const string Settings = "\uE9E9"; // sliders, as on the board
+    public const string Stopwatch = "\uE916";
+
     // File types; FileTypeGlyphs picks one from a file's name.
     public const string AudioFile = "\uE8D6";
     public const string Document = "\uE8A5";

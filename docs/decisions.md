@@ -2,6 +2,9 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-27 — The Menu always shows the design's seven tiles; one without a panel yet is greyed out and lights up by itself once a panel has its letter, and a panel with any other letter gets a tile after them — Qadeer (Lead)
+- 2026-12-27 — Ctrl+Alt+Space while a panel is open switches to the Menu and closes that panel; if that was Files with a list, D brings the same list back instead of reading Explorer. The panels' own shortcuts still just close it — Qadeer (Lead)
+- 2026-12-27 — Esc on a panel's first step closes it, also when it was opened from the Menu — Qadeer (Lead)
 - 2026-12-27 — Converting a video to GIF takes its first 10 s until the Files panel can choose a start and end, and the file's row says so — Qadeer (Lead)
 - 2026-12-27 — On a PC without ffmpeg, the Files panel says "Can't convert" for video and audio instead of failing each time — Qadeer (Lead)
 - 2026-12-27 — Copied files are read with the Win32 clipboard functions, not WPF's Clipboard, so a busy clipboard never freezes Cove: 3 tries, 50 ms apart, then no paste link — Muhammad (File engine)

@@ -17,6 +17,8 @@ SetForegroundWindow
 IsWindow
 IsWindowVisible
 WM_MOUSEACTIVATE
+// Menu: whether the shortcut's Space is still held down as it opens.
+GetAsyncKeyState
 // Debug-only test shortcut (DevTools/DebugHotKey.cs, removed in C-12): a global hotkey.
 RegisterHotKey
 UnregisterHotKey

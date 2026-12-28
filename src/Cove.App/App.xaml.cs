@@ -48,6 +48,7 @@ public partial class App : Application
     private TaskbarIcon? _trayIcon;
     private PillWindow? _pill;
     private PillController? _pillController;
+    private FilesPanel? _filesPanel;
     private EventBus? _bus;
     private AlertQueue? _alertQueue;
     private RunningJobs? _runningJobs;
@@ -118,6 +119,7 @@ public partial class App : Application
         // the keys, the service shows an alert.
         _hotKeys = new Win32HotKeyRegistrar();
         _shortcuts = new ShortcutService(_hotKeys, _settings, _bus);
+        _shortcuts.Register("menu", DefaultShortcuts.Menu, ToggleMenu);
         _shortcuts.Register("files", DefaultShortcuts.Files, () => TogglePanel(FilesPanel.PanelId, _fileSource.GetCurrentFiles));
 #if DEBUG
         AddTestAlertsMenuItem();
@@ -263,11 +265,11 @@ public partial class App : Application
     private IPanel[] CreatePanels()
     {
         // F-07: the drop zone follows the clipboard live, only while it shows.
-        var files = new FilesPanel(RunJobs, CanDo, ExpandDrop, CopiedFiles.Watch);
+        _filesPanel = new FilesPanel(RunJobs, CanDo, ExpandDrop, CopiedFiles.Watch);
 #if DEBUG
-        return [files, new KitPanel()];
+        return [_filesPanel, new KitPanel()];
 #else
-        return [files];
+        return [_filesPanel];
 #endif
     }
 
@@ -282,6 +284,23 @@ public partial class App : Application
     private IReadOnlyList<string> ExpandDrop(IReadOnlyList<string> paths) =>
         DroppedFiles.Expand(paths, _settings?.Get<FilesSettings>(FilesSettings.SectionId).IncludeSubfolders ?? false);
 
+    // Ctrl+Alt+Space: opens the Menu, also in place of an open panel, or closes it. What Files opens with
+    // is read first: afterwards its open list is gone, and Explorer is no longer in front.
+    private void ToggleMenu()
+    {
+        if (_pillController?.State == PillState.Menu)
+        {
+            _pillController.CloseMenu();
+        }
+        else
+        {
+            _pillController?.OpenMenu(new Dictionary<string, object?>
+            {
+                [FilesPanel.PanelId] = _filesPanel?.FilesForMenu(_fileSource),
+            });
+        }
+    }
+
     // What a panel's shortcut does: opens it, or closes whatever panel is open. The parameter is read
     // before the panel opens, because then Explorer is no longer in front.
     private void TogglePanel(string panelId, Func<object?>? readParameter = null)
@@ -294,6 +313,11 @@ public partial class App : Application
         if (_pillController.State == PillState.Panel)
         {
             _pillController.ClosePanel();
+        }
+        else if (_pillController.State == PillState.Menu)
+        {
+            // The same as its tile: the Menu has the files that were read before it opened.
+            _pillController.ChooseFromMenu(panelId);
         }
         else
         {

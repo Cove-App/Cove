@@ -1,6 +1,8 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Cove.Core.Contracts;
@@ -8,13 +10,14 @@ using Cove.Tests.TestSupport;
 using Cove.UI.Files;
 using Cove.UI.Kit;
 using Cove.UI.Kit.Gallery;
+using Cove.UI.Menu;
 using Cove.UI.Pill;
 
 namespace Cove.Tests.UI.Kit;
 
 /// <summary>
 /// Loads the real App.xaml, then every style in the kit, every page of the kit panel, every step of the
-/// Files panel and the progress pill. A style with a missing resource still compiles; it only fails when
+/// Files panel, the Menu and the progress pill. A style with a missing resource still compiles; it only fails when
 /// something first uses it, which would crash a panel as it opens.
 /// </summary>
 public sealed class KitStylesTests
@@ -62,6 +65,19 @@ public sealed class KitStylesTests
         Assert.Equal(new Size(280, 44), Loaded.Value.ProgressPill);
     }
 
+    [Fact]
+    public void TheMenusSevenTiles_AreTheDesignsSize()
+    {
+        Assert.Equal(new Size(360, 64), Loaded.Value.Menu);
+    }
+
+    // Space opened the Menu and is still held, so it repeats: it presses nothing until it's let go.
+    [Fact]
+    public void SpaceHeldAsTheMenuOpens_PressesNothing_UntilItIsLetGo()
+    {
+        Assert.Equal(new[] { "held: 0", "pressed again: 1", "not held: 1" }, Loaded.Value.MenuSpace);
+    }
+
     private static Results LoadEverything()
     {
         var results = new Results();
@@ -75,6 +91,8 @@ public sealed class KitStylesTests
             ShowPages(results);
             ShowFilesSteps(results);
             results.ProgressPill = MeasureProgressPill();
+            results.Menu = MeasureMenu();
+            PressSpaceInTheMenu(results);
         });
         return results;
     }
@@ -159,6 +177,61 @@ public sealed class KitStylesTests
         return pill.DesiredSize;
     }
 
+    private static Size MeasureMenu()
+    {
+        var pill = new CapsuleBorder
+        {
+            Style = (Style)Application.Current.FindResource("PillMenuSurfaceStyle"),
+            Child = new MenuView(MenuTiles.For([]), spaceIsDown: false),
+        };
+        LayOut(pill);
+        return pill.DesiredSize;
+    }
+
+    private static void PressSpaceInTheMenu(Results results)
+    {
+        // A key event has to name the window it came from; this one is never shown.
+        using var window = new HwndSource(new HwndSourceParameters("KitStylesTests"));
+
+        var (menu, pressed) = Open(spaceIsDown: true);
+        HoldSpace(menu);
+        ReleaseSpace(menu);
+        results.MenuSpace.Add($"held: {pressed()}");
+        HoldSpace(menu);
+        ReleaseSpace(menu);
+        results.MenuSpace.Add($"pressed again: {pressed()}");
+
+        (menu, pressed) = Open(spaceIsDown: false);
+        HoldSpace(menu);
+        ReleaseSpace(menu);
+        results.MenuSpace.Add($"not held: {pressed()}");
+
+        (KeyTipTile Files, Func<int> Pressed) Open(bool spaceIsDown)
+        {
+            var count = 0;
+            var view = new MenuView(MenuTiles.For([new FilesPanel(_ => { }, (_, _) => true)]), spaceIsDown);
+            view.PanelChosen += (_, _) => count++;
+            LayOut(view);
+            return (Descendants(view).OfType<KeyTipTile>().First(), () => count);
+        }
+
+        void HoldSpace(UIElement tile) => Raise(tile, Keyboard.PreviewKeyDownEvent, Keyboard.KeyDownEvent);
+
+        void ReleaseSpace(UIElement tile) => Raise(tile, Keyboard.PreviewKeyUpEvent, Keyboard.KeyUpEvent);
+
+        // As WPF does with a real key: the preview goes first, and stops the other if it's handled.
+        void Raise(UIElement tile, RoutedEvent preview, RoutedEvent main)
+        {
+            var press = new KeyEventArgs(Keyboard.PrimaryDevice, window, timestamp: 0, Key.Space) { RoutedEvent = preview };
+            tile.RaiseEvent(press);
+            if (!press.Handled)
+            {
+                press.RoutedEvent = main;
+                tile.RaiseEvent(press);
+            }
+        }
+    }
+
     private static void LayOut(FrameworkElement view)
     {
         view.Measure(PanelSpace);
@@ -207,5 +280,9 @@ public sealed class KitStylesTests
         public List<string> FilesSteps { get; } = new();
 
         public Size ProgressPill { get; set; }
+
+        public Size Menu { get; set; }
+
+        public List<string> MenuSpace { get; } = new();
     }
 }

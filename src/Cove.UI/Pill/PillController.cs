@@ -1,13 +1,14 @@
 using Cove.Core.Contracts;
 using Cove.Core.Events;
+using Cove.UI.Menu;
 using Serilog;
 
 namespace Cove.UI.Pill;
 
 /// <summary>
-/// Decides what the pill shows (Hidden, Alert, Progress or Panel) and where keyboard focus goes. Modules open
-/// panels through <see cref="IPanelHost"/>; the <see cref="AlertQueue"/> shows alerts through
-/// <see cref="IAlertDisplay"/>.
+/// Decides what the pill shows (Hidden, Alert, Progress, Menu or Panel) and where keyboard focus goes.
+/// Modules open panels through <see cref="IPanelHost"/>; the <see cref="AlertQueue"/> shows alerts
+/// through <see cref="IAlertDisplay"/>.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -17,13 +18,13 @@ namespace Cove.UI.Pill;
 /// Focus only goes back if the pill still has it: a user who moved to another app stays there.
 /// </para>
 /// <para>
-/// A click on another window closes the panel without moving focus: the user just chose where it
+/// A click on another window closes the Menu or panel without moving focus: the user just chose where it
 /// goes. A panel that waits for input (<see cref="IPanel.ClosesOnOutsideClick"/> false) stays open
 /// instead. Clicking back into it makes the app the user came from the one that gets focus back.
 /// </para>
 /// <para>
-/// Progress stays until the work ends, and gives way to everything else: an alert or a panel shows in
-/// its place, and progress comes back afterwards.
+/// Progress stays until the work ends, and gives way to everything else: an alert, the Menu or a panel
+/// shows in its place, and progress comes back afterwards.
 /// </para>
 /// <para>
 /// Panels are module code, so anything they throw is logged and the panel is closed; Cove keeps
@@ -37,6 +38,9 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
     private readonly Dictionary<string, IPanel> _panels = new(StringComparer.Ordinal);
 
     private IPanel? _openPanel;
+
+    // What panels open with if they're chosen in the Menu, by panel id.
+    private IReadOnlyDictionary<string, object?>? _menuParameters;
 
     // Work that's still running; it may be behind an alert or a panel.
     private PillProgress? _progress;
@@ -56,15 +60,16 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
         Register(panels);
 
         // Esc only reaches the pill when the panel didn't use it to step back.
-        _view.EscapePressed += (_, _) => ClosePanel();
-        _view.CloseRequested += (_, _) => ClosePanel();
+        _view.EscapePressed += (_, _) => Close(returnFocus: true);
+        _view.CloseRequested += (_, _) => Close(returnFocus: true);
         _view.ClickedOutside += (_, _) => OnClickedOutside();
         _view.ClickedWhileUnfocused += (_, _) => OnClickedWhileUnfocused();
+        _view.MenuPanelChosen += (_, panelId) => ChooseFromMenu(panelId);
         _view.AlertActionClicked += OnAlertActionClicked;
         _view.AlertHoverChanged += OnAlertHoverChanged;
     }
 
-    /// <summary>Raised after a panel closes, so alerts held while it was open can show (C-07).</summary>
+    /// <summary>Raised after a panel or the Menu closes, so alerts held while it was open can show (C-07).</summary>
     public event EventHandler? PanelClosed;
 
     /// <inheritdoc />
@@ -88,20 +93,15 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
             return;
         }
 
+        // Swapping panels: focus still goes back to the original app when the last one closes.
         RememberFocusedWindow();
-
-        if (_openPanel is { } current)
-        {
-            // Swapping panels: focus still goes back to the original app when the last one closes.
-            _openPanel = null;
-            NotifyClosed(current);
-        }
+        LeaveOpenPanel();
 
         if (!TryShow(panel))
         {
-            if (State == PillState.Panel)
+            if (State.TakesFocus())
             {
-                // The panel that was open before is still on screen, with nothing behind it.
+                // The Menu or the panel before it is still on screen, with nothing behind it.
                 EndPanel(returnFocus: true);
             }
 
@@ -124,17 +124,59 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
     }
 
     /// <inheritdoc />
-    public void ClosePanel() => Close(returnFocus: true);
+    /// <remarks>Leaves the Menu alone: a module closing its panel late mustn't close what the user opened since.</remarks>
+    public void ClosePanel()
+    {
+        if (_openPanel is not null)
+        {
+            Close(returnFocus: true);
+        }
+    }
+
+    /// <summary>Opens the Cove key Menu, in place of whatever is showing. An open panel closes.</summary>
+    /// <param name="panelParameters">
+    /// What panels open with if the user chooses them, by panel id. Read these before calling: once the
+    /// Menu has focus, the app the user was in is no longer in front.
+    /// </param>
+    public void OpenMenu(IReadOnlyDictionary<string, object?>? panelParameters = null)
+    {
+        RememberFocusedWindow();
+        LeaveOpenPanel();
+        _menuParameters = panelParameters;
+        State = PillState.Menu;
+        _view.ShowMenu(MenuTiles.For(_panels.Values));
+    }
+
+    /// <summary>Closes the Menu and gives focus back. Does nothing if it isn't open.</summary>
+    public void CloseMenu()
+    {
+        if (State == PillState.Menu)
+        {
+            Close(returnFocus: true);
+        }
+    }
+
+    /// <summary>
+    /// Opens a panel as its tile in the Menu does, with what <see cref="OpenMenu"/> was given for it.
+    /// Does nothing if the Menu isn't open.
+    /// </summary>
+    public void ChooseFromMenu(string panelId)
+    {
+        if (State == PillState.Menu)
+        {
+            OpenPanel(panelId, _menuParameters?.GetValueOrDefault(panelId));
+        }
+    }
 
     /// <summary>Shows an alert without taking focus, in place of any alert already showing.</summary>
     /// <returns>
-    /// False while a panel is open: the alert isn't shown, and the alert queue holds it until
-    /// <see cref="PanelClosed"/>.
+    /// False while a panel or the Menu is open: the alert isn't shown, and the alert queue holds it
+    /// until <see cref="PanelClosed"/>.
     /// </returns>
     public bool ShowAlert(CoveEvent alert)
     {
         ArgumentNullException.ThrowIfNull(alert);
-        if (State == PillState.Panel)
+        if (State.TakesFocus())
         {
             return false;
         }
@@ -248,12 +290,7 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
 
     private void OnClickedOutside()
     {
-        if (_openPanel is not { } panel)
-        {
-            return;
-        }
-
-        if (ShouldCloseOnOutsideClick(panel))
+        if (State == PillState.Menu || (_openPanel is { } panel && ShouldCloseOnOutsideClick(panel)))
         {
             // The user just chose where focus goes.
             Close(returnFocus: false);
@@ -296,16 +333,26 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
         }
     }
 
+    // Closes the open panel or the Menu, whichever it is.
     private void Close(bool returnFocus)
     {
-        if (_openPanel is not { } panel)
+        if (_openPanel is null && State != PillState.Menu)
         {
             return;
         }
 
-        _openPanel = null;
-        NotifyClosed(panel);
+        LeaveOpenPanel();
         EndPanel(returnFocus);
+    }
+
+    // Tells the open panel, if there is one, that it's over. The pill's state is up to the caller.
+    private void LeaveOpenPanel()
+    {
+        if (_openPanel is { } panel)
+        {
+            _openPanel = null;
+            NotifyClosed(panel);
+        }
     }
 
     // What the pill falls back to when nothing else needs it.
@@ -323,8 +370,8 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
         }
     }
 
-    // Leaves the panel state once no panel is open, and gives focus back if the pill still has it. If
-    // the user moved to another app meanwhile, focus stays there.
+    // Leaves the Menu, or the panel state once no panel is open, and gives focus back if the pill still
+    // has it. If the user moved to another app meanwhile, focus stays there.
     private void EndPanel(bool returnFocus)
     {
         var hadFocus = _view.HasFocus;

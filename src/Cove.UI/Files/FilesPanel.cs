@@ -36,6 +36,19 @@ public sealed class FilesPanel(
     // from another window, so they stay.
     public bool ClosesOnOutsideClick => _open is null or { Step: FilesStep.Actions };
 
+    /// <summary>
+    /// What the panel opens with if the user picks it in the Menu: the files it already has, if it's open
+    /// with any, so going by way of the Menu doesn't lose the list. Only otherwise the files selected in
+    /// Explorer. Call this before the Menu opens, since that closes the panel and takes focus.
+    /// </summary>
+    public IReadOnlyList<string> FilesForMenu(IFileSource selection)
+    {
+        ArgumentNullException.ThrowIfNull(selection);
+        return _open is { Files.Count: > 0 } open
+            ? open.Files.Select(file => file.FullPath).ToList()
+            : selection.GetCurrentFiles();
+    }
+
     public object CreateView()
     {
         _open = new FilesPanelViewModel(run, null, expandDrop, canDo, watchCopiedFiles);

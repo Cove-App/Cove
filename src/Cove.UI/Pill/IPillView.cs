@@ -1,4 +1,5 @@
 using Cove.Core.Contracts;
+using Cove.UI.Menu;
 
 namespace Cove.UI.Pill;
 
@@ -9,7 +10,7 @@ namespace Cove.UI.Pill;
 public interface IPillView
 {
     /// <summary>
-    /// Esc was pressed in a panel and the panel didn't use it, so it was on its first step
+    /// Esc was pressed in the Menu, or in a panel that didn't use it, so it was on its first step
     /// (CLAUDE.md 9.5: Esc goes to the panel first).
     /// </summary>
     event EventHandler? EscapePressed;
@@ -28,6 +29,9 @@ public interface IPillView
     /// state that takes focus, the pill gets it next.
     /// </summary>
     event EventHandler? ClickedWhileUnfocused;
+
+    /// <summary>The user chose a tile in the Menu, by key or by click. Carries the panel's id.</summary>
+    event EventHandler<string>? MenuPanelChosen;
 
     /// <summary>The user clicked the button on the alert that's showing.</summary>
     event EventHandler<CoveAction>? AlertActionClicked;
@@ -55,6 +59,9 @@ public interface IPillView
     /// <paramref name="progress"/> as it changes.
     /// </summary>
     void ShowProgress(PillProgress progress);
+
+    /// <summary>Shows the Cove key Menu with these tiles and gives it keyboard focus.</summary>
+    void ShowMenu(IReadOnlyList<MenuTile> tiles);
 
     /// <summary>
     /// Shows a panel's view and gives it keyboard focus. <paramref name="title"/> is the name

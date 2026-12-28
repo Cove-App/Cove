@@ -8,7 +8,7 @@ namespace Cove.Core.Events;
 /// </summary>
 public interface IAlertDisplay
 {
-    /// <summary>A panel closed, so alerts can show again.</summary>
+    /// <summary>A panel or the Menu closed, so alerts can show again.</summary>
     event EventHandler? PanelClosed;
 
     /// <summary>The user clicked a button on the alert that's showing.</summary>
@@ -22,7 +22,7 @@ public interface IAlertDisplay
     event EventHandler<bool>? AlertHoverChanged;
 
     /// <summary>Shows the alert without taking focus, in place of any alert already showing.</summary>
-    /// <returns>False while a panel is open: nothing is shown.</returns>
+    /// <returns>False while a panel or the Menu is open: nothing is shown.</returns>
     bool ShowAlert(CoveEvent alert);
 
     /// <summary>Hides the alert, if one is showing.</summary>
