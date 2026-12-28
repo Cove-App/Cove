@@ -128,6 +128,72 @@ public sealed class NowPlayingTrackerTests : IDisposable
         Assert.Equal(countAfterStart, _bus.Events.Count);
     }
 
+    [Fact]
+    public async Task Resuming_PublishesNoSongAlert()
+    {
+        _source.SetInitial(Paused("Song A"));
+        await _tracker.StartAsync(CancellationToken.None);
+
+        _source.ChangeTo(Playing("Song A"));
+
+        Assert.Single(Events(CoveEventTypes.SongChanged));               // only the one from Start
+    }
+
+    [Fact]
+    public async Task AMomentWithNoTitle_DoesNotAlertForTheSameSongAgain()
+    {
+        _source.SetInitial(Playing("Song A"));
+        await _tracker.StartAsync(CancellationToken.None);
+
+        _source.ChangeTo(Playing(string.Empty));
+        _source.ChangeTo(Playing("Song A"));
+
+        Assert.Equal<string?>(["Song A"], SongTitles());
+    }
+
+    // ── The alert's button ────────────────────────────────
+
+    [Fact]
+    public async Task TheSongAlert_HasANextButton_ThatSkips()
+    {
+        _source.SetInitial(Playing("Song A"));
+        await _tracker.StartAsync(CancellationToken.None);
+
+        var action = Assert.Single(Assert.Single(Events(CoveEventTypes.SongChanged)).Actions);
+        await action.InvokeAsync();
+
+        Assert.Equal("Next", action.Label);
+        Assert.Equal<string>(["next Spotify.exe"], _source.Controls);
+    }
+
+    // ── Other apps ────────────────────────────────────────
+
+    [Fact]
+    public async Task ANewSongInAnotherApp_Alerts_AndNextSkipsThatApp()
+    {
+        _source.SetInitial(Playing("Song A"));
+        await _tracker.StartAsync(CancellationToken.None);
+
+        _source.ChangeOtherTo(Playing("Video", app: "Chrome"));
+
+        Assert.Equal<string?>(["Song A", "Video"], SongTitles());
+        await Assert.Single(Events(CoveEventTypes.SongChanged)[^1].Actions).InvokeAsync();
+        Assert.Equal<string>(["next Chrome"], _source.Controls);
+    }
+
+    [Fact]
+    public async Task APausedSongInAnotherApp_AlertsOnlyOnceItPlays()
+    {
+        _source.SetInitial(Playing("Song A"));
+        await _tracker.StartAsync(CancellationToken.None);
+
+        _source.ChangeOtherTo(new MediaSnapshot(new SongInfo("Video", "Artist", null, "Chrome"), IsPlaying: false));
+        Assert.Single(Events(CoveEventTypes.SongChanged));
+
+        _source.ChangeOtherTo(Playing("Video", app: "Chrome"));
+        Assert.Equal<string?>(["Song A", "Video"], SongTitles());
+    }
+
     // ── Stopping ──────────────────────────────────────────
 
     [Fact]

@@ -41,14 +41,45 @@ internal sealed class FakeMediaSessionSource : IMediaSessionSource
     /// <summary>How many methods are listening to Changed (to check Dispose unsubscribes).</summary>
     public int ListenerCount => Changed?.GetInvocationList().Length ?? 0;
 
+    public event EventHandler? AnyPlayerChanged;
+
+    // What each app is playing, the current one included.
+    private readonly Dictionary<string, MediaSnapshot> _apps = new();
+
     /// <summary>Sets what's playing without raising Changed (for the state before StartAsync).</summary>
-    public void SetInitial(MediaSnapshot? snapshot) => _current = snapshot;
+    public void SetInitial(MediaSnapshot? snapshot) => SetCurrent(snapshot);
 
     /// <summary>Pretends the player changed to <paramref name="snapshot"/> (null = player closed).</summary>
     public void ChangeTo(MediaSnapshot? snapshot)
     {
-        _current = snapshot;
+        SetCurrent(snapshot);
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Pretends an app that isn't the current player changed.</summary>
+    public void ChangeOtherTo(MediaSnapshot snapshot)
+    {
+        _apps[snapshot.Song.SourceAppId] = snapshot;
+        AnyPlayerChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public Task<IReadOnlyList<MediaSnapshot>> ReadAllAsync() =>
+        Task.FromResult<IReadOnlyList<MediaSnapshot>>(_apps.Values.ToList());
+
+    public Task<bool> NextAsync(string appId) => Record($"next {appId}");
+
+    private void SetCurrent(MediaSnapshot? snapshot)
+    {
+        if (snapshot is not null)
+        {
+            _apps[snapshot.Song.SourceAppId] = snapshot;
+        }
+        else if (_current is not null)
+        {
+            _apps.Remove(_current.Song.SourceAppId);
+        }
+
+        _current = snapshot;
     }
 
     /// <summary>Pretends the player reported a new position.</summary>

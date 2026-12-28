@@ -26,6 +26,19 @@ public interface IMediaSessionSource : IDisposable
     /// <summary>Fires when an app opens or closes its media. Raised on a background thread.</summary>
     event EventHandler? PlayersChanged;
 
+    /// <summary>
+    /// Fires when any app's song or play state changes, not only the current player's. Raised on a
+    /// background thread.
+    /// </summary>
+    event EventHandler? AnyPlayerChanged;
+
+    /// <summary>Reads what every app with media open is playing, paused ones included.</summary>
+    Task<IReadOnlyList<MediaSnapshot>> ReadAllAsync();
+
+    /// <summary>Asks <paramref name="appId"/> to skip to its next track, whether or not it's the current player.</summary>
+    /// <returns>True if the app accepted; false if it has no media open or ignored the request.</returns>
+    Task<bool> NextAsync(string appId);
+
     /// <summary>Connects to Windows' media session manager and starts watching for changes.</summary>
     /// <param name="cancellationToken">Cancelled if Cove is quitting while this is still starting.</param>
     Task StartAsync(CancellationToken cancellationToken);
