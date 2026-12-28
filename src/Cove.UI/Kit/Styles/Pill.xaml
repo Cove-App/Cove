@@ -43,6 +43,13 @@
     <Setter Property="MaxCornerRadius" Value="{StaticResource StripCornerRadius}" />
   </Style>
 
+  <!-- Command bar: the Menu's shape, wider, and as tall as what it shows. -->
+  <Style x:Key="PillCommandBarSurfaceStyle" TargetType="kit:CapsuleBorder" BasedOn="{StaticResource PillSurfaceStyle}">
+    <Setter Property="Width" Value="{StaticResource CommandBarWidth}" />
+    <Setter Property="Padding" Value="{StaticResource CommandBarPadding}" />
+    <Setter Property="MaxCornerRadius" Value="{StaticResource StripCornerRadius}" />
+  </Style>
+
   <!-- Panel: a rounded rectangle that fits its content within the design's limits. -->
   <Style x:Key="PillPanelSurfaceStyle" TargetType="kit:CapsuleBorder" BasedOn="{StaticResource PillSurfaceStyle}">
     <Setter Property="MinWidth" Value="{StaticResource PanelMinWidth}" />

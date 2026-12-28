@@ -7,7 +7,7 @@ public sealed class PillPlacementTests
     // CLAUDE.md 9.5: the pill sits 8 DPI-independent pixels below the top edge.
     private const double TopGap = 8;
 
-    // The pill's width in Peek, in DPI-independent pixels.
+    // Any width will do, in DPI-independent pixels.
     private const double PillWidth = 200;
 
     [Theory]

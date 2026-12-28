@@ -16,6 +16,7 @@
     <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Rows.xaml" />
     <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Tiles.xaml" />
     <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/DropZone.xaml" />
+    <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/CommandBar.xaml" />
     <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Pill.xaml" />
   </ResourceDictionary.MergedDictionaries>
 </ResourceDictionary>

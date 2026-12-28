@@ -10,7 +10,7 @@ namespace Cove.UI.Pill;
 public interface IPillView
 {
     /// <summary>
-    /// Esc was pressed in the Menu, or in a panel that didn't use it, so it was on its first step
+    /// Esc was pressed in the Menu or the command bar, or in a panel that didn't use it, so it was on its first step
     /// (CLAUDE.md 9.5: Esc goes to the panel first).
     /// </summary>
     event EventHandler? EscapePressed;
@@ -62,6 +62,9 @@ public interface IPillView
 
     /// <summary>Shows the Cove key Menu with these tiles and gives it keyboard focus.</summary>
     void ShowMenu(IReadOnlyList<MenuTile> tiles);
+
+    /// <summary>Shows the command bar in place of the Menu's tiles, with keyboard focus in its field.</summary>
+    void ShowCommandBar(CommandBarViewModel commandBar);
 
     /// <summary>
     /// Shows a panel's view and gives it keyboard focus. <paramref name="title"/> is the name

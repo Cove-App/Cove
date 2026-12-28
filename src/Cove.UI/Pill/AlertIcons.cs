@@ -1,4 +1,5 @@
 using Cove.Core.Contracts;
+using Cove.UI.Menu;
 
 namespace Cove.UI.Pill;
 
@@ -26,7 +27,7 @@ public static class AlertIcons
     public static AlertIcon For(string eventType) => eventType switch
     {
         CoveEventTypes.FileArrived => new(Download, Text),
-        JobEventTypes.Completed => new(CheckMark, Success),
+        JobEventTypes.Completed or CommandBarViewModel.CommandRanEvent => new(CheckMark, Success),
         JobEventTypes.Failed or CoveEventTypes.ModuleFailed or CoveEventTypes.ShortcutConflict => new(Warning, Caution),
         CoveEventTypes.TimerFinished => new(Stopwatch, Text),
         CoveEventTypes.SongChanged => new(MusicNote, Text),

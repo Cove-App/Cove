@@ -5,7 +5,7 @@ public static class PillStateExtensions
 {
     /// <summary>
     /// Whether the pill takes keyboard focus in this state (CLAUDE.md 9.5). The Menu and panels do;
-    /// alerts, Peek and the progress pill never do, so typing in another app is never interrupted.
+    /// alerts and the progress pill never do, so typing in another app is never interrupted.
     /// </summary>
     /// <remarks>Every new state must be added here: an unlisted one throws, so tests catch it.</remarks>
     public static bool TakesFocus(this PillState state) => state switch
