@@ -1,0 +1,65 @@
+<!--
+  The Now Playing panel (card S-05), built from the UI kit. Logic is in NowPlayingViewModel; the
+  code-behind only handles keys, the seek bar's dragging, focus and the clock.
+-->
+<UserControl x:Class="Cove.SystemModules.Media.NowPlayingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:kit="clr-namespace:Cove.UI.Kit;assembly=Cove.UI"
+             Focusable="False">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+  </UserControl.Resources>
+
+  <kit:PanelFrame Title="Now Playing">
+    <StackPanel>
+      <ListBox Style="{StaticResource ChoiceListStyle}"
+               ItemsSource="{Binding Players}"
+               SelectedItem="{Binding SelectedPlayer}"
+               DisplayMemberPath="Name"
+               Margin="{StaticResource GapBottom}"
+               Visibility="{Binding HasManyPlayers, Converter={StaticResource VisibleWhenTrue}}"
+               AutomationProperties.Name="Playing app" />
+
+      <DockPanel>
+        <kit:RoundedImage DockPanel.Dock="Left" Style="{StaticResource CoverImageStyle}" Source="{Binding Cover}" />
+
+        <DockPanel DockPanel.Dock="Bottom">
+          <TextBlock DockPanel.Dock="Left" Style="{StaticResource TimeTextStyle}" VerticalAlignment="Center" Text="{Binding PositionText}" />
+          <TextBlock DockPanel.Dock="Right" Style="{StaticResource TimeTextStyle}" Margin="{StaticResource GapLeft}" VerticalAlignment="Center" Text="{Binding DurationText}" />
+          <Slider Margin="{StaticResource GapLeft}"
+                  Maximum="{Binding DurationSeconds}"
+                  Value="{Binding PositionSeconds}"
+                  IsEnabled="{Binding CanSeek}"
+                  IsMoveToPointEnabled="True"
+                  SmallChange="5"
+                  LargeChange="10"
+                  Thumb.DragStarted="OnSeekDragStarted"
+                  Thumb.DragCompleted="OnSeekDragCompleted"
+                  AutomationProperties.Name="Seek" />
+        </DockPanel>
+
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+          <kit:IconButton Glyph="{x:Static kit:Glyphs.Previous}" Label="Previous" Command="{Binding PreviousCommand}" />
+          <kit:IconButton Style="{StaticResource IconButtonFilledStyle}"
+                          Glyph="{Binding PlayPauseGlyph}"
+                          Label="{Binding PlayPauseLabel}"
+                          Command="{Binding PlayPauseCommand}"
+                          Loaded="OnPlayPauseLoaded" />
+          <kit:IconButton Glyph="{x:Static kit:Glyphs.Next}" Label="Next" Command="{Binding NextCommand}" />
+        </StackPanel>
+
+        <StackPanel>
+          <TextBlock Style="{StaticResource TitleTextStyle}" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="{Binding Artist}" TextTrimming="CharacterEllipsis" />
+          <StackPanel Orientation="Horizontal">
+            <kit:RoundedImage Style="{StaticResource AppIconStyle}"
+                              Source="{Binding AppIcon}"
+                              Visibility="{Binding HasPlayer, Converter={StaticResource VisibleWhenTrue}}" />
+            <TextBlock Style="{StaticResource SecondaryTextStyle}" Margin="{StaticResource GapLeft}" VerticalAlignment="Center" Text="{Binding AppName}" />
+          </StackPanel>
+        </StackPanel>
+      </DockPanel>
+    </StackPanel>
+  </kit:PanelFrame>
+</UserControl>

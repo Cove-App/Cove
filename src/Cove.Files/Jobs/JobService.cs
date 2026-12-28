@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows;
 using Cove.Core.Contracts;
 using Serilog;
 
@@ -15,6 +17,9 @@ public sealed class JobService : IJobService
     /// <summary>How many jobs run at once (CLAUDE.md 11.3).</summary>
     public const int MaxConcurrentJobs = 2;
 
+    /// <summary>Published after "Copy details" put a failure's technical error on the clipboard.</summary>
+    public const string DetailsCopiedEventType = "files.details-copied";
+
     /// <summary>The Files module's id, used as the source of every job event.</summary>
     private const string SourceId = "files";
 
@@ -22,13 +27,44 @@ public sealed class JobService : IJobService
     private readonly IReadOnlyDictionary<JobKind, IJobRunner> _runners;
     private readonly SemaphoreSlim _slots = new(MaxConcurrentJobs, MaxConcurrentJobs);
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _jobs = new();
+    private readonly FailureExplainer _explainer;
+    private readonly Action<string> _copyText;
+    private readonly Action<Job> _retry;
 
-    public JobService(IEventBus bus, IEnumerable<IJobRunner> runners)
+    /// <summary>Creates the service, explaining failures with Windows' help and copying to the real clipboard.</summary>
+    /// <param name="bus">Where job events are published.</param>
+    /// <param name="runners">One runner per kind of job.</param>
+    /// <param name="retry">
+    /// What a failure's Retry button does with the job, called on the UI thread. The app passes its own, so
+    /// it knows about the new job and can show and cancel it. Left out, Retry just starts the job again.
+    /// </param>
+    public JobService(IEventBus bus, IEnumerable<IJobRunner> runners, Action<Job>? retry = null)
+        : this(bus, runners, new FailureExplainer(), Clipboard.SetText, retry)
+    {
+    }
+
+    /// <summary>Creates the service with a custom explainer and clipboard. Tests use this.</summary>
+    /// <param name="bus">Where job events are published.</param>
+    /// <param name="runners">One runner per kind of job.</param>
+    /// <param name="explainer">Turns a failure into a plain message.</param>
+    /// <param name="copyText">Puts text on the clipboard; called on the UI thread.</param>
+    /// <param name="retry">What Retry does with the job. Left out, it just starts the job again.</param>
+    public JobService(
+        IEventBus bus,
+        IEnumerable<IJobRunner> runners,
+        FailureExplainer explainer,
+        Action<string> copyText,
+        Action<Job>? retry = null)
     {
         ArgumentNullException.ThrowIfNull(bus);
         ArgumentNullException.ThrowIfNull(runners);
+        ArgumentNullException.ThrowIfNull(explainer);
+        ArgumentNullException.ThrowIfNull(copyText);
         _bus = bus;
         _runners = runners.ToDictionary(runner => runner.Kind);
+        _explainer = explainer;
+        _copyText = copyText;
+        _retry = retry ?? (job => Start(job));
     }
 
     /// <inheritdoc />
@@ -83,7 +119,7 @@ public sealed class JobService : IJobService
         catch (Exception ex)
         {
             Log.Error(ex, "Job {JobId} ({Kind}) failed", jobId, job.Kind);
-            PublishFailed(jobId, job);
+            PublishFailed(jobId, job, ex);
         }
         finally
         {
@@ -110,30 +146,79 @@ public sealed class JobService : IJobService
             string failed = output.FailedFiles.Count == 1
                 ? Path.GetFileName(output.FailedFiles[0])
                 : $"{output.FailedFiles.Count} files";
-            message = $"{message}. Couldn't {Verb(job.Kind)} {failed}";
+            message = $"{message}. Couldn't {FailureExplainer.VerbFor(job.Kind)} {failed}";
         }
 
         _bus.Publish(new CoveEvent(JobEventTypes.Completed, SourceId, AlertPriority.JobCompleted, message, result));
     }
 
-    private static string Verb(JobKind kind) => kind switch
+    // Every failure offers Retry, and Copy details for bug reports (card F-10).
+    private void PublishFailed(Guid jobId, Job job, Exception error)
     {
-        JobKind.Convert => "convert",
-        JobKind.Compress => "compress",
-        JobKind.Upload => "upload",
-        JobKind.CopyText => "read",
-        _ => "finish",
-    };
-
-    private void PublishFailed(Guid jobId, Job job)
-    {
-        // TODO(F-10): map exceptions to friendly messages ("Essay.docx is open in Word") with Retry and Details.
-        string name = job.InputFiles.Count == 1
-            ? Path.GetFileName(job.InputFiles[0])
-            : $"{job.InputFiles.Count} files";
-        string message = $"Couldn't finish {name}";
+        string message = Explain(job, error);
         var result = new JobResult(jobId, false, [], null, null, message);
-        _bus.Publish(new CoveEvent(JobEventTypes.Failed, SourceId, AlertPriority.JobFailed, message, result));
+        var retry = new CoveAction("Retry", () =>
+        {
+            _retry(job);
+            return Task.CompletedTask;
+        });
+        var copyDetails = new CoveAction("Copy details", () =>
+        {
+            CopyDetails(job, error);
+            return Task.CompletedTask;
+        });
+        _bus.Publish(new CoveEvent(JobEventTypes.Failed, SourceId, AlertPriority.JobFailed, message, result)
+        {
+            Actions = [retry, copyDetails],
+        });
+    }
+
+    private string Explain(Job job, Exception error)
+    {
+        try
+        {
+            return _explainer.Explain(job, error);
+        }
+        catch (Exception ex)
+        {
+            // The failure must still reach the user, even if explaining it went wrong.
+            Log.Warning(ex, "Couldn't explain a failed {Kind} job", job.Kind);
+            return $"Couldn't {FailureExplainer.VerbFor(job.Kind)} {(job.InputFiles.Count == 1 ? Path.GetFileName(job.InputFiles[0]) : $"{job.InputFiles.Count} files")}";
+        }
+    }
+
+    // Runs on the UI thread, when the user presses the button. The details are what a bug report needs;
+    // they can contain the user's file paths, which is fine: the user chose to copy them.
+    private void CopyDetails(Job job, Exception error)
+    {
+        string details = $"Cove {job.Kind} job, {job.InputFiles.Count} file(s){Environment.NewLine}{error}{ExtraDetails(error)}";
+        string message;
+        try
+        {
+            _copyText(details);
+            message = "Error details copied";
+        }
+        catch (Exception ex) when (ex is COMException or ExternalException)
+        {
+            // Another app can hold the clipboard for a moment.
+            Log.Warning(ex, "Couldn't copy the error details");
+            message = "Couldn't copy the details. Try again";
+        }
+
+        _bus.Publish(new CoveEvent(DetailsCopiedEventType, SourceId, AlertPriority.FilesCopied, message));
+    }
+
+    // What a tool said about the failure, kept in the error's Data rather than its message so it stays
+    // out of the logs (e.g. ffmpeg's last lines, which can name files). Exception.ToString leaves Data out.
+    private static string ExtraDetails(Exception error)
+    {
+        var extra = new System.Text.StringBuilder();
+        foreach (System.Collections.DictionaryEntry entry in error.Data)
+        {
+            extra.Append(Environment.NewLine).Append(entry.Key).Append(':').Append(Environment.NewLine).Append(entry.Value);
+        }
+
+        return extra.ToString();
     }
 
     private void PublishCancelled(Guid jobId)

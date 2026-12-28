@@ -1,0 +1,108 @@
+<!--
+  The Files panel: one template per step. The first is only a strip of tiles; the others are panels.
+  Logic is in FilesPanelViewModel; the code-behind only moves keyboard focus and opens the file picker.
+-->
+<UserControl x:Class="Cove.UI.Files.FilesPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:contracts="clr-namespace:Cove.Core.Contracts;assembly=Cove.Core"
+             xmlns:kit="clr-namespace:Cove.UI.Kit"
+             xmlns:files="clr-namespace:Cove.UI.Files"
+             Focusable="False">
+  <UserControl.Resources>
+
+    <DataTemplate x:Key="ActionsStep">
+      <kit:KeyTipStrip Loaded="OnStripLoaded" AutomationProperties.Name="Files">
+        <kit:KeyTipTile Glyph="{x:Static kit:Glyphs.Convert}"
+                        Label="Convert"
+                        KeyTip="1"
+                        Command="{Binding ChooseActionCommand}"
+                        CommandParameter="{x:Static contracts:JobKind.Convert}" />
+        <kit:KeyTipTile Glyph="{x:Static kit:Glyphs.Compress}"
+                        Label="Compress"
+                        KeyTip="2"
+                        Command="{Binding ChooseActionCommand}"
+                        CommandParameter="{x:Static contracts:JobKind.Compress}" />
+        <kit:KeyTipTile Glyph="{x:Static kit:Glyphs.Upload}"
+                        Label="Upload"
+                        KeyTip="3"
+                        Command="{Binding ChooseActionCommand}"
+                        CommandParameter="{x:Static contracts:JobKind.Upload}" />
+        <kit:KeyTipTile Glyph="{x:Static kit:Glyphs.CopyText}"
+                        Label="Copy text"
+                        KeyTip="4"
+                        Command="{Binding ChooseActionCommand}"
+                        CommandParameter="{x:Static contracts:JobKind.CopyText}" />
+        <!-- TODO(F-18): the Shelf. -->
+        <kit:KeyTipTile Glyph="{x:Static kit:Glyphs.Shelf}" Label="Shelf" KeyTip="5" IsEnabled="False" />
+      </kit:KeyTipStrip>
+    </DataTemplate>
+
+    <DataTemplate x:Key="DropZoneStep">
+      <kit:PanelFrame Title="{Binding Title}" BackCommand="{Binding BackCommand}">
+        <kit:PanelFrame.InputBindings>
+          <KeyBinding Gesture="Ctrl+V" Command="{Binding PasteCommand}" />
+        </kit:PanelFrame.InputBindings>
+        <kit:DropZone DropCommand="{Binding AddDroppedFilesCommand}">
+          <StackPanel Orientation="Horizontal">
+            <Button Style="{StaticResource LinkButtonSmallStyle}" Content="Browse" Click="OnBrowseClick" />
+            <!-- Only while files are copied. -->
+            <StackPanel Orientation="Horizontal" IsVisibleChanged="OnPasteVisibleChanged">
+              <StackPanel.Style>
+                <Style TargetType="StackPanel">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding CanPaste}" Value="False">
+                      <Setter Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </StackPanel.Style>
+              <TextBlock Style="{StaticResource SecondaryTextStyle}" VerticalAlignment="Center" Text="·" />
+              <Button Style="{StaticResource LinkButtonSmallStyle}"
+                      Content="{Binding PasteLabel}"
+                      Command="{Binding PasteCommand}"
+                      ToolTip="Ctrl+V"
+                      AutomationProperties.AcceleratorKey="Ctrl+V" />
+            </StackPanel>
+          </StackPanel>
+        </kit:DropZone>
+      </kit:PanelFrame>
+    </DataTemplate>
+
+    <DataTemplate x:Key="FilesStep">
+      <files:FilesStepView />
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <UserControl.Style>
+    <Style TargetType="UserControl">
+      <!-- The panel opens on the strip, so that's the starting shape: the pill measures the view
+           before its triggers have run. -->
+      <Setter Property="kit:PanelShape.IsStrip" Value="True" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Step}" Value="{x:Static files:FilesStep.DropZone}">
+          <Setter Property="kit:PanelShape.IsStrip" Value="False" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Step}" Value="{x:Static files:FilesStep.Files}">
+          <Setter Property="kit:PanelShape.IsStrip" Value="False" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+  </UserControl.Style>
+
+  <ContentControl Content="{Binding}" Focusable="False">
+    <ContentControl.Style>
+      <Style TargetType="ContentControl">
+        <Setter Property="ContentTemplate" Value="{StaticResource ActionsStep}" />
+        <Style.Triggers>
+          <DataTrigger Binding="{Binding Step}" Value="{x:Static files:FilesStep.DropZone}">
+            <Setter Property="ContentTemplate" Value="{StaticResource DropZoneStep}" />
+          </DataTrigger>
+          <DataTrigger Binding="{Binding Step}" Value="{x:Static files:FilesStep.Files}">
+            <Setter Property="ContentTemplate" Value="{StaticResource FilesStep}" />
+          </DataTrigger>
+        </Style.Triggers>
+      </Style>
+    </ContentControl.Style>
+  </ContentControl>
+</UserControl>

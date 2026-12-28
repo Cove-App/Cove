@@ -39,6 +39,33 @@ public sealed class ConvertOptionsTests
     public void AnInvalidNumber_Throws(string key, string value) =>
         Assert.Throws<ArgumentException>(() => Parse(("format", "jpg"), (key, value)));
 
+    [Fact]
+    public void GifOptions_AreRead_InSecondsAndFramesPerSecond()
+    {
+        var options = Parse(("format", "gif"), ("start", "12.5"), ("end", "17.5"), ("fps", "20"), ("maxWidth", "320"));
+
+        Assert.Equal(new ConvertOptions("gif", ConvertOptions.DefaultQuality, 320, null, 12.5, 17.5, 20), options);
+    }
+
+    [Theory]
+    [InlineData("start", "-1")]
+    [InlineData("start", "soon")]
+    [InlineData("end", "NaN")]
+    [InlineData("fps", "0")]
+    [InlineData("fps", "51")]
+    public void AnInvalidGifOption_Throws(string key, string value) =>
+        Assert.Throws<ArgumentException>(() => Parse(("format", "gif"), (key, value)));
+
+    [Theory]
+    [InlineData("5", "5")]
+    [InlineData("5", "4")]
+    public void AnEndThatIsNotAfterTheStart_Throws(string start, string end) =>
+        Assert.Throws<ArgumentException>(() => Parse(("format", "gif"), ("start", start), ("end", end)));
+
+    [Fact]
+    public void AnEndOfZero_WithNoStart_Throws() =>
+        Assert.Throws<ArgumentException>(() => Parse(("format", "gif"), ("end", "0")));
+
     private static ConvertOptions Parse(params (string Key, string Value)[] options) =>
         ConvertOptions.Parse(options.ToDictionary(o => o.Key, o => o.Value));
 }

@@ -1,6 +1,7 @@
 <Window x:Class="Cove.UI.Pill.PillWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sys="clr-namespace:System;assembly=mscorlib"
         xmlns:kit="clr-namespace:Cove.UI.Kit"
         Title="Cove"
         AutomationProperties.Name="Cove"
@@ -8,12 +9,48 @@
         AllowsTransparency="True"
         Background="Transparent"
         ResizeMode="NoResize"
-        SizeToContent="WidthAndHeight"
+        Width="{StaticResource PillWindowWidth}"
+        Height="{StaticResource PillWindowHeight}"
+        UseLayoutRounding="True"
         Topmost="True"
         ShowInTaskbar="False"
         ShowActivated="False">
-  <!-- Placeholder content until the Peek, Alert, Menu and Panel cards fill the pill. -->
-  <kit:CapsuleBorder Style="{StaticResource PillSurfaceStyle}">
-    <TextBlock Style="{StaticResource PillTextStyle}" Text="Cove" />
-  </kit:CapsuleBorder>
+  <Window.Resources>
+    <!-- WPF-UI's controls take their text size from this key. The design uses 13 px in the pill and
+         its panels; other windows, such as Settings, keep WPF-UI's 14. -->
+    <sys:Double x:Key="ControlContentThemeFontSize">13</sys:Double>
+  </Window.Resources>
+  <!-- The window is a fixed, fully see-through area big enough for the largest panel; only the
+       surface and its shadow are drawn. Windows passes clicks on fully transparent pixels through
+       to the app underneath, so keep everything else fully transparent (CLAUDE.md 9.5, 11.1).
+       Clicks on the shadow's faint edge do reach the pill; that was accepted for C-08. -->
+  <Grid Margin="{StaticResource PillTopGap}">
+    <!-- The surface and its shadow slide and fade together. -->
+    <Grid x:Name="Shell" HorizontalAlignment="Center" VerticalAlignment="Top">
+      <Grid.RenderTransform>
+        <TranslateTransform x:Name="Slide" />
+      </Grid.RenderTransform>
+
+      <!-- Casts the shadow from behind, always the surface's size and shape. Putting the effect on
+           the surface itself would redraw its whole content through it. The colour is WPF's
+           default, black; the opacity follows light or dark mode (UpdateShadow). -->
+      <kit:CapsuleBorder Background="{Binding Background, ElementName=Surface}"
+                         MaxCornerRadius="{Binding MaxCornerRadius, ElementName=Surface}">
+        <kit:CapsuleBorder.Effect>
+          <DropShadowEffect x:Name="Shadow"
+                            Direction="270"
+                            ShadowDepth="{StaticResource PillShadowOffset}"
+                            BlurRadius="{StaticResource PillShadowBlur}"
+                            Opacity="{StaticResource PillShadowOpacityLight}" />
+        </kit:CapsuleBorder.Effect>
+      </kit:CapsuleBorder>
+
+      <!-- One surface for every state: it changes size and shape, and its content is swapped. -->
+      <kit:CapsuleBorder x:Name="Surface"
+                         Style="{StaticResource PillAlertSurfaceStyle}"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Top"
+                         ClipToBounds="True" />
+    </Grid>
+  </Grid>
 </Window>

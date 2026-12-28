@@ -1,0 +1,206 @@
+<!--
+  Every size, radius, gap and font in Cove's UI kit, with where it comes from. No colours here: they
+  come from WPF-UI's theme.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+  <!-- Pill sizes in DPI-independent pixels, from the design handoff (SPEC.md §5, CLAUDE.md 9.5).
+       Peek and alerts fit their content; the widths given for them are what the design shows. -->
+  <sys:Double x:Key="PillHeight">36</sys:Double>
+  <sys:Double x:Key="PeekWidth">196</sys:Double>
+  <sys:Double x:Key="AlertMaxWidth">360</sys:Double>
+  <sys:Double x:Key="MenuWidth">360</sys:Double>
+  <sys:Double x:Key="MenuHeight">64</sys:Double>
+  <sys:Double x:Key="FilesActionsWidth">300</sys:Double>
+  <sys:Double x:Key="FilesActionsHeight">64</sys:Double>
+  <sys:Double x:Key="ProgressWidth">280</sys:Double>
+  <sys:Double x:Key="ProgressHeight">44</sys:Double>
+  <sys:Double x:Key="PanelMinWidth">320</sys:Double>
+  <sys:Double x:Key="PanelMaxWidth">400</sys:Double>
+  <!-- At this height a panel's content area scrolls; its header and footer stay put. -->
+  <sys:Double x:Key="PanelMaxHeight">420</sys:Double>
+  <sys:Double x:Key="PanelCornerRadius">12</sys:Double>
+
+  <!-- A strip of key-tip tiles: the Files actions and the Menu (SPEC.md §4 to §6). It's MenuHeight
+       tall. 4 px here plus each tile's 2 px leaves the board's 6 px at the ends and 4 px between. -->
+  <Thickness x:Key="StripPadding">4,0</Thickness>
+  <sys:Double x:Key="StripCornerRadius">20</sys:Double>
+  <sys:Double x:Key="TileWidth">54</sys:Double>
+  <sys:Double x:Key="TileHeight">52</sys:Double>
+  <Thickness x:Key="TileMargin">2,0</Thickness>
+  <!-- The Menu's tiles are narrower and closer together, so that seven fill MenuWidth. -->
+  <sys:Double x:Key="MenuTileWidth">48</sys:Double>
+  <Thickness x:Key="MenuTileMargin">1,0</Thickness>
+  <CornerRadius x:Key="TileCornerRadius">8</CornerRadius>
+  <Thickness x:Key="TileFocusRingThickness">2</Thickness>
+  <sys:Double x:Key="TileGlyphSize">18</sys:Double>
+  <sys:Double x:Key="TileFontSize">11</sys:Double>
+  <Thickness x:Key="TileLabelMargin">0,4,0,0</Thickness>
+  <sys:Double x:Key="KeyTipSize">13</sys:Double>
+  <sys:Double x:Key="KeyTipFontSize">9</sys:Double>
+  <Thickness x:Key="KeyTipMargin">0,3,4,0</Thickness>
+  <Thickness x:Key="KeyTipBorderThickness">1</Thickness>
+  <CornerRadius x:Key="KeyTipCornerRadius">3</CornerRadius>
+
+  <!-- A one-line pill's content: 14 px in from the left, 16 px from the right, or 4 px when it
+       ends in a button (SPEC.md alert board). -->
+  <Thickness x:Key="PillContentPadding">14,0,16,0</Thickness>
+  <Thickness x:Key="PillContentPaddingWithAction">14,0,4,0</Thickness>
+  <Thickness x:Key="PanelPadding">12,4,12,12</Thickness>
+  <Thickness x:Key="PillBorderThickness">1</Thickness>
+
+  <!-- The progress pill (SPEC.md §9): its text and bar, then a round cancel button. -->
+  <Thickness x:Key="PillProgressPadding">16,0,6,0</Thickness>
+  <Thickness x:Key="PillProgressDetailMargin">8,0,0,0</Thickness>
+  <Thickness x:Key="PillProgressBarMargin">0,6,0,0</Thickness>
+  <Thickness x:Key="PillCancelMargin">8,0,0,0</Thickness>
+
+  <!-- Type and icons (SPEC.md §4). Each font falls back to the one Windows 10 has: Segoe UI
+       Variable and Segoe Fluent Icons ship with Windows 11 only. -->
+  <FontFamily x:Key="PillFontFamily">Segoe UI Variable Text, Segoe UI</FontFamily>
+  <FontFamily x:Key="PillIconFontFamily">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+  <sys:Double x:Key="PillFontSize">13</sys:Double>
+  <sys:Double x:Key="PillIconSize">16</sys:Double>
+  <sys:Double x:Key="PillDotSize">8</sys:Double>
+
+  <!-- The alert's action button: 28 px tall with fully round ends. -->
+  <sys:Double x:Key="PillActionHeight">28</sys:Double>
+  <CornerRadius x:Key="PillActionCornerRadius">14</CornerRadius>
+
+  <!-- The 8 px gap below the top edge is inside the pill window, so the pill can slide in from
+       the edge while the window itself sits at the very top of the screen. -->
+  <Thickness x:Key="PillTopGap">0,8,0,0</Thickness>
+
+  <!-- The pill window: a fixed, see-through area for the widest and tallest panel, plus room for
+       the surface's shadow (16 px each side, 24 px below). -->
+  <sys:Double x:Key="PillWindowWidth">432</sys:Double>
+  <sys:Double x:Key="PillWindowHeight">452</sys:Double>
+
+  <!-- The surface's shadow: 0 8 16 in the design, stronger in dark mode (SPEC.md §4). PillWindow
+       picks the opacity when the theme changes. -->
+  <sys:Double x:Key="PillShadowOffset">8</sys:Double>
+  <sys:Double x:Key="PillShadowBlur">16</sys:Double>
+  <sys:Double x:Key="PillShadowOpacityLight">0.14</sys:Double>
+  <sys:Double x:Key="PillShadowOpacityDark">0.26</sys:Double>
+
+  <!-- Panel text (SPEC.md §4). Times are the 11 px digits beside Now Playing's seek bar. -->
+  <sys:Double x:Key="TitleFontSize">14</sys:Double>
+  <sys:Double x:Key="BodyFontSize">13</sys:Double>
+  <sys:Double x:Key="SecondaryFontSize">12</sys:Double>
+  <sys:Double x:Key="TimeFontSize">11</sys:Double>
+
+  <!-- Buttons in panels (the handoff's html/ files). Corners use WPF-UI's ControlCornerRadius (4). -->
+  <sys:Double x:Key="ButtonHeight">32</sys:Double>
+  <Thickness x:Key="StandardButtonPadding">16,0</Thickness>
+  <Thickness x:Key="LinkButtonPadding">4,0</Thickness>
+  <sys:Double x:Key="LinkButtonSmallHeight">24</sys:Double>
+  <sys:Double x:Key="IconButtonSize">32</sys:Double>
+  <sys:Double x:Key="IconButtonGlyphSize">14</sys:Double>
+  <sys:Double x:Key="IconButtonSmallSize">28</sys:Double>
+  <sys:Double x:Key="IconButtonSmallGlyphSize">12</sys:Double>
+
+  <!-- A panel's width inside the surface's padding and edge: 320, 360 and 400 px on screen. -->
+  <sys:Double x:Key="PanelWidthSmall">294</sys:Double>
+  <sys:Double x:Key="PanelWidthMedium">334</sys:Double>
+  <sys:Double x:Key="PanelWidthLarge">374</sys:Double>
+
+  <!-- The panel template (html/desktop-07). The header's buttons reach 6 px into the panel's
+       padding, so their icons line up with the content below. -->
+  <sys:Double x:Key="PanelHeaderHeight">40</sys:Double>
+  <Thickness x:Key="PanelBackButtonMargin">-6,0,4,0</Thickness>
+  <Thickness x:Key="PanelCloseButtonMargin">8,0,-6,0</Thickness>
+  <!-- WPF-UI draws its scroll bar over the content; this moves it into the panel's right padding. -->
+  <Thickness x:Key="PanelContentMargin">0,0,-12,0</Thickness>
+  <Thickness x:Key="PanelContentPadding">0,0,12,0</Thickness>
+  <Thickness x:Key="PanelFooterMargin">0,8,0,0</Thickness>
+  <Thickness x:Key="PanelFooterPadding">0,10,0,0</Thickness>
+  <Thickness x:Key="PanelFooterDivider">0,1,0,0</Thickness>
+  <Thickness x:Key="PanelMainButtonMargin">8,0,0,0</Thickness>
+
+  <!-- Tabs in a panel's header (html/09): 16 px apart, a 16 x 3 accent bar under the selected one. -->
+  <Thickness x:Key="PanelTabMargin">0,0,16,0</Thickness>
+  <sys:Double x:Key="PanelTabBarWidth">16</sys:Double>
+  <sys:Double x:Key="PanelTabBarHeight">3</sys:Double>
+  <Thickness x:Key="PanelTabBarMargin">0,0,0,6</Thickness>
+  <sys:Double x:Key="PanelTabBarRadius">1.5</sys:Double>
+
+  <!-- Rows (html/desktop-07 and html/09): 36 px for files and devices, 40 for the Mixer, 44 for a
+       row with a second line. Set one as the row's MinHeight. -->
+  <sys:Double x:Key="ListRowHeight">36</sys:Double>
+  <sys:Double x:Key="ListRowHeightMedium">40</sys:Double>
+  <sys:Double x:Key="ListRowHeightLarge">44</sys:Double>
+  <Thickness x:Key="ListRowPadding">4,0,2,0</Thickness>
+  <Thickness x:Key="ListRowIconMargin">0,0,10,0</Thickness>
+  <Thickness x:Key="ListRowContentMargin">10,0,0,0</Thickness>
+  <sys:Double x:Key="ListRowIconSize">16</sys:Double>
+  <!-- The title's width when the content fills the row, as in the Mixer. -->
+  <GridLength x:Key="ListRowTitleWidth">92</GridLength>
+  <Thickness x:Key="FileRowDetailsMargin">0,0,10,0</Thickness>
+
+  <!-- The drop zone (html/06). Its height makes the panel 168 px tall with the header and edges.
+       The accent fill during a drag is 8% (10% in dark mode on the board). -->
+  <sys:Double x:Key="DropZoneHeight">110</sys:Double>
+  <sys:Double x:Key="DropZoneCornerRadius">8</sys:Double>
+  <sys:Double x:Key="DropZoneEdge">1</sys:Double>
+  <sys:Double x:Key="DropZoneDragEdge">2</sys:Double>
+  <DoubleCollection x:Key="DropZoneDashes">3,3</DoubleCollection>
+  <sys:Double x:Key="DropZoneDragOpacity">0.08</sys:Double>
+  <sys:Double x:Key="DropZoneGlyphSize">20</sys:Double>
+  <Thickness x:Key="DropZoneMessageMargin">0,6,0,0</Thickness>
+
+  <!-- Choices: a row of 28 px buttons with one picked, such as formats (html/06). -->
+  <sys:Double x:Key="ChoiceHeight">28</sys:Double>
+  <sys:Double x:Key="ChoiceMinWidth">44</sys:Double>
+  <Thickness x:Key="ChoicePadding">8,0</Thickness>
+  <!-- The picked one has no edge, so it needs that 1 px back to stay the same width. -->
+  <Thickness x:Key="ChoicePickedPadding">9,0</Thickness>
+  <Thickness x:Key="ChoiceMargin">0,0,4,0</Thickness>
+  <Thickness x:Key="ChoiceBorderThickness">1</Thickness>
+  <Thickness x:Key="ChoiceLabelMargin">0,0,10,0</Thickness>
+  <!-- Between rows of choices: 2 px above and below each, so 4 px, like between buttons. -->
+  <Thickness x:Key="ChoiceRowMargin">0,2</Thickness>
+
+  <!-- Gaps between things in a panel, so views never need a number of their own. -->
+  <Thickness x:Key="GapLeft">8,0,0,0</Thickness>
+  <Thickness x:Key="GapTop">0,8,0,0</Thickness>
+  <Thickness x:Key="GapRight">0,0,8,0</Thickness>
+  <Thickness x:Key="GapBottom">0,0,0,8</Thickness>
+  <!-- The line between groups of rows (html/09). -->
+  <sys:Double x:Key="DividerHeight">1</sys:Double>
+  <Thickness x:Key="DividerMargin">0,4</Thickness>
+
+  <!-- Images: Now Playing's cover, and an app's icon in a row (html/09). -->
+  <sys:Double x:Key="CoverImageSize">72</sys:Double>
+  <Thickness x:Key="CoverImageMargin">0,0,12,0</Thickness>
+  <sys:Double x:Key="CoverPlaceholderSize">24</sys:Double>
+  <sys:Double x:Key="AppIconSize">20</sys:Double>
+  <sys:Double x:Key="AppIconPlaceholderSize">12</sys:Double>
+
+  <!-- Slider (html/09): a 4 px rail and an 18 px thumb. Its dot grows on hover, as in Windows 11. -->
+  <sys:Double x:Key="SliderHeight">20</sys:Double>
+  <sys:Double x:Key="SliderRailHeight">4</sys:Double>
+  <CornerRadius x:Key="SliderRailRadius">2</CornerRadius>
+  <CornerRadius x:Key="SliderFillRadius">2,0,0,2</CornerRadius>
+  <sys:Double x:Key="SliderThumbSize">18</sys:Double>
+  <CornerRadius x:Key="SliderThumbRadius">9</CornerRadius>
+  <sys:Double x:Key="SliderDotSize">10</sys:Double>
+  <sys:Double x:Key="SliderDotHoverSize">12</sys:Double>
+
+  <!-- Progress bar (SPEC.md §9): a 1 px rail with a 3 px accent bar. The moving part, for progress
+       that can't be measured, is Cove's choice; the design doesn't show one. -->
+  <sys:Double x:Key="ProgressBarHeight">3</sys:Double>
+  <sys:Double x:Key="ProgressBarRailHeight">1</sys:Double>
+  <CornerRadius x:Key="ProgressBarRadius">1.5</CornerRadius>
+  <sys:Double x:Key="ProgressBarMovingWidth">80</sys:Double>
+
+  <!-- Text field (html/10). -->
+  <sys:Double x:Key="TextFieldHeight">32</sys:Double>
+  <Thickness x:Key="TextFieldPadding">10,0</Thickness>
+  <!-- For a short number next to choices, such as a custom size. Not on the boards. -->
+  <sys:Double x:Key="TextFieldSmallHeight">28</sys:Double>
+  <sys:Double x:Key="TextFieldSmallWidth">48</sys:Double>
+  <Thickness x:Key="TextFieldSmallPadding">6,0</Thickness>
+
+</ResourceDictionary>

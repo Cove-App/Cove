@@ -1,0 +1,158 @@
+<!-- The panel template (kit:PanelFrame) and the tabs that can go in its header. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:kit="clr-namespace:Cove.UI.Kit">
+
+  <ResourceDictionary.MergedDictionaries>
+    <!-- Loaded here too, so this file finds the sizes whatever order the files load in. -->
+    <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Tokens.xaml" />
+    <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Text.xaml" />
+  </ResourceDictionary.MergedDictionaries>
+
+  <Style TargetType="kit:PanelFrame">
+    <Setter Property="Width" Value="{StaticResource PanelWidthMedium}" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="kit:PanelFrame">
+          <!-- The header and footer keep their height; the content gets what's left of the panel's
+               420 px and scrolls when it needs more.
+               A DockPanel lists its edges before its middle, so the tab indexes make Tab follow the
+               screen instead: back, tabs, close, content, footer options, main button. Each part is
+               "Local", so a tab index inside a panel's own content only counts within that part. -->
+          <DockPanel KeyboardNavigation.TabNavigation="Local">
+            <DockPanel DockPanel.Dock="Top"
+                       Height="{StaticResource PanelHeaderHeight}"
+                       KeyboardNavigation.TabNavigation="Local"
+                       KeyboardNavigation.TabIndex="1">
+              <kit:IconButton x:Name="BackButton"
+                              DockPanel.Dock="Left"
+                              TabIndex="1"
+                              Margin="{StaticResource PanelBackButtonMargin}"
+                              Glyph="{x:Static kit:Glyphs.Back}"
+                              Label="Back"
+                              Command="{TemplateBinding BackCommand}" />
+              <kit:IconButton x:Name="PART_CloseButton"
+                              DockPanel.Dock="Right"
+                              TabIndex="3"
+                              Margin="{StaticResource PanelCloseButtonMargin}"
+                              Glyph="{x:Static kit:Glyphs.Close}"
+                              Label="Close" />
+              <Grid KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2">
+                <TextBlock x:Name="TitleText"
+                           Style="{StaticResource TitleTextStyle}"
+                           VerticalAlignment="Center"
+                           Text="{TemplateBinding Title}" />
+                <ContentPresenter Content="{TemplateBinding Header}" />
+              </Grid>
+            </DockPanel>
+
+            <Border x:Name="FooterArea"
+                    DockPanel.Dock="Bottom"
+                    KeyboardNavigation.TabNavigation="Local"
+                    KeyboardNavigation.TabIndex="3"
+                    Margin="{StaticResource PanelFooterMargin}"
+                    Padding="{StaticResource PanelFooterPadding}"
+                    BorderThickness="{StaticResource PanelFooterDivider}"
+                    BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+              <DockPanel>
+                <ContentPresenter DockPanel.Dock="Right"
+                                  KeyboardNavigation.TabNavigation="Local"
+                                  KeyboardNavigation.TabIndex="2"
+                                  Margin="{StaticResource PanelMainButtonMargin}"
+                                  VerticalAlignment="Center"
+                                  Content="{TemplateBinding MainButton}" />
+                <ContentPresenter KeyboardNavigation.TabNavigation="Local"
+                                  KeyboardNavigation.TabIndex="1"
+                                  VerticalAlignment="Center"
+                                  Content="{TemplateBinding FooterOptions}" />
+              </DockPanel>
+            </Border>
+
+            <ScrollViewer x:Name="PART_Content"
+                          KeyboardNavigation.TabNavigation="Local"
+                          KeyboardNavigation.TabIndex="2"
+                          Margin="{StaticResource PanelContentMargin}"
+                          Padding="{StaticResource PanelContentPadding}"
+                          Focusable="False"
+                          HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Auto">
+              <ContentPresenter />
+            </ScrollViewer>
+          </DockPanel>
+          <ControlTemplate.Triggers>
+            <Trigger Property="BackCommand" Value="{x:Null}">
+              <Setter TargetName="BackButton" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <MultiTrigger>
+              <MultiTrigger.Conditions>
+                <Condition Property="FooterOptions" Value="{x:Null}" />
+                <Condition Property="MainButton" Value="{x:Null}" />
+              </MultiTrigger.Conditions>
+              <Setter TargetName="FooterArea" Property="Visibility" Value="Collapsed" />
+            </MultiTrigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="PanelTabStyle" TargetType="ListBoxItem">
+    <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
+    <Setter Property="Margin" Value="{StaticResource PanelTabMargin}" />
+    <Setter Property="FontSize" Value="{StaticResource BodyFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+          <!-- A see-through background, so the whole height of the header can be clicked. -->
+          <Grid Background="{DynamicResource SubtleFillColorTransparentBrush}">
+            <ContentPresenter VerticalAlignment="Center" />
+            <Rectangle x:Name="Bar"
+                       Visibility="Hidden"
+                       Width="{StaticResource PanelTabBarWidth}"
+                       Height="{StaticResource PanelTabBarHeight}"
+                       RadiusX="{StaticResource PanelTabBarRadius}"
+                       RadiusY="{StaticResource PanelTabBarRadius}"
+                       Margin="{StaticResource PanelTabBarMargin}"
+                       VerticalAlignment="Bottom"
+                       Fill="{DynamicResource AccentFillColorDefaultBrush}" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+              <Setter Property="FontWeight" Value="SemiBold" />
+              <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Tabs for PanelFrame.Header, such as "Now Playing | Mixer": a ListBox, so the arrow keys move
+       between them. Bind SelectedIndex to choose what the panel's content shows. -->
+  <Style x:Key="PanelTabsStyle" TargetType="ListBox">
+    <Setter Property="ItemContainerStyle" Value="{StaticResource PanelTabStyle}" />
+    <Setter Property="KeyboardNavigation.TabNavigation" Value="Once" />
+    <Setter Property="KeyboardNavigation.DirectionalNavigation" Value="Contained" />
+    <Setter Property="ItemsPanel">
+      <Setter.Value>
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBox">
+          <ItemsPresenter />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+</ResourceDictionary>

@@ -1,0 +1,256 @@
+<!--
+  Slider, progress bar and text field:
+    Slider, ProgressBar    styled here for every window. To show one in grey (a muted app, a paused
+                           timer), set its Foreground to a theme brush.
+    TextFieldStyle         for ui:TextBox; use its PlaceholderText for the hint
+  The toggle is WPF-UI's ui:ToggleSwitch as it is: it already matches the design.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:kit="clr-namespace:Cove.UI.Kit"
+                    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+
+  <ResourceDictionary.MergedDictionaries>
+    <!-- Loaded here too, so this file finds the sizes and text styles whatever order the files load in. -->
+    <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Tokens.xaml" />
+    <ResourceDictionary Source="pack://application:,,,/Cove.UI;component/Kit/Styles/Text.xaml" />
+  </ResourceDictionary.MergedDictionaries>
+
+  <Style x:Key="SliderThumbStyle" TargetType="Thumb">
+    <Setter Property="Width" Value="{StaticResource SliderThumbSize}" />
+    <Setter Property="Height" Value="{StaticResource SliderThumbSize}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Thumb">
+          <Border Background="{DynamicResource SliderOuterThumbBackground}"
+                  BorderBrush="{DynamicResource ControlElevationBorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="{StaticResource SliderThumbRadius}">
+            <Ellipse x:Name="Dot"
+                     Width="{StaticResource SliderDotSize}"
+                     Height="{StaticResource SliderDotSize}"
+                     Fill="{TemplateBinding Foreground}" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Dot" Property="Width" Value="{StaticResource SliderDotHoverSize}" />
+              <Setter TargetName="Dot" Property="Height" Value="{StaticResource SliderDotHoverSize}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- The two sides of the thumb: filled on the left, rail on the right. Each draws only its own
+       part, so the rail doesn't show through a see-through fill such as a muted app's grey. -->
+  <Style x:Key="SliderFilledSideStyle" TargetType="RepeatButton">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RepeatButton">
+          <Grid Background="{DynamicResource SubtleFillColorTransparentBrush}">
+            <Border Height="{StaticResource SliderRailHeight}"
+                    CornerRadius="{StaticResource SliderFillRadius}"
+                    Background="{TemplateBinding Foreground}" />
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style x:Key="SliderEmptySideStyle" TargetType="RepeatButton">
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RepeatButton">
+          <Grid Background="{DynamicResource SubtleFillColorTransparentBrush}">
+            <Border Height="{StaticResource SliderRailHeight}"
+                    CornerRadius="{StaticResource SliderRailRadius}"
+                    Background="{TemplateBinding Background}" />
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- WPF-UI's own slider has a plain grey rail; Windows 11 and the design fill the left side with
+       the accent colour. -->
+  <Style TargetType="Slider">
+    <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
+    <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+    <Setter Property="Background" Value="{DynamicResource ControlStrongFillColorDefaultBrush}" />
+    <Setter Property="MinHeight" Value="{StaticResource SliderHeight}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <!-- A click on the rail goes to that point, as in Windows 11, not one step towards it. -->
+    <Setter Property="IsMoveToPointEnabled" Value="True" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Slider">
+          <Track x:Name="PART_Track">
+            <Track.DecreaseRepeatButton>
+              <RepeatButton Style="{StaticResource SliderFilledSideStyle}"
+                            Foreground="{TemplateBinding Foreground}"
+                            Command="Slider.DecreaseLarge" />
+            </Track.DecreaseRepeatButton>
+            <Track.Thumb>
+              <Thumb Style="{StaticResource SliderThumbStyle}" Foreground="{TemplateBinding Foreground}" />
+            </Track.Thumb>
+            <Track.IncreaseRepeatButton>
+              <RepeatButton Style="{StaticResource SliderEmptySideStyle}"
+                            Background="{TemplateBinding Background}"
+                            Command="Slider.IncreaseLarge" />
+            </Track.IncreaseRepeatButton>
+          </Track>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <!-- The design has no vertical slider, so one keeps WPF-UI's look. -->
+      <Trigger Property="Orientation" Value="Vertical">
+        <Setter Property="Template" Value="{DynamicResource UiVerticalSlider}" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <Style TargetType="ProgressBar">
+    <Setter Property="Foreground" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+    <Setter Property="Background" Value="{DynamicResource ControlStrongFillColorDefaultBrush}" />
+    <Setter Property="Height" Value="{StaticResource ProgressBarHeight}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ProgressBar">
+          <Grid>
+            <Rectangle x:Name="PART_Track" />
+            <!-- WPF sets the indicator's width. The rail takes what's left of the bar. -->
+            <DockPanel>
+              <Border x:Name="PART_Indicator"
+                      DockPanel.Dock="Left"
+                      CornerRadius="{StaticResource ProgressBarRadius}"
+                      Background="{TemplateBinding Foreground}" />
+              <Border Height="{StaticResource ProgressBarRailHeight}"
+                      VerticalAlignment="Center"
+                      Background="{TemplateBinding Background}" />
+            </DockPanel>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+    <Style.Triggers>
+      <!-- Progress that can't be measured: a short bar moves across, with no rail. A separate
+           template, because WPF animates PART_GlowRect all the time wherever there is one. -->
+      <Trigger Property="IsIndeterminate" Value="True">
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="ProgressBar">
+              <Grid>
+                <Rectangle x:Name="PART_Track" />
+                <Grid x:Name="PART_Indicator" HorizontalAlignment="Left" ClipToBounds="True">
+                  <Border x:Name="PART_GlowRect"
+                          Width="{StaticResource ProgressBarMovingWidth}"
+                          HorizontalAlignment="Left"
+                          CornerRadius="{StaticResource ProgressBarRadius}"
+                          Background="{TemplateBinding Foreground}" />
+                </Grid>
+              </Grid>
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+
+  <!-- WPF-UI's text field at the design's height. Its accent underline already shows focus, so the
+       extra focus outline is off. DefaultUiTextBoxStyle is WPF-UI's own style, loaded in App.xaml. -->
+  <Style x:Key="TextFieldStyle" TargetType="ui:TextBox" BasedOn="{StaticResource DefaultUiTextBoxStyle}">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+    <Setter Property="Height" Value="{StaticResource TextFieldHeight}" />
+    <Setter Property="Padding" Value="{StaticResource TextFieldPadding}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <!-- For a short number next to choices, such as a custom size. -->
+  <Style x:Key="TextFieldSmallStyle" TargetType="ui:TextBox" BasedOn="{StaticResource TextFieldStyle}">
+    <Setter Property="ClearButtonEnabled" Value="False" />
+    <Setter Property="MinHeight" Value="{StaticResource TextFieldSmallHeight}" />
+    <Setter Property="Height" Value="{StaticResource TextFieldSmallHeight}" />
+    <Setter Property="Width" Value="{StaticResource TextFieldSmallWidth}" />
+    <Setter Property="Padding" Value="{StaticResource TextFieldSmallPadding}" />
+    <Setter Property="FontSize" Value="{StaticResource SecondaryFontSize}" />
+  </Style>
+
+  <!-- The word before a row of choices: "To", "Under". -->
+  <Style x:Key="ChoiceLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource BodyTextStyle}">
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    <Setter Property="Margin" Value="{StaticResource ChoiceLabelMargin}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <!-- One button in ChoiceListStyle; the picked one has the accent colour. -->
+  <Style x:Key="ChoiceItemStyle" TargetType="ListBoxItem">
+    <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
+    <Setter Property="Height" Value="{StaticResource ChoiceHeight}" />
+    <Setter Property="MinWidth" Value="{StaticResource ChoiceMinWidth}" />
+    <Setter Property="Margin" Value="{StaticResource ChoiceMargin}" />
+    <Setter Property="Padding" Value="{StaticResource ChoicePadding}" />
+    <Setter Property="FontSize" Value="{StaticResource SecondaryFontSize}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+    <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+    <Setter Property="BorderThickness" Value="{StaticResource ChoiceBorderThickness}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+          <Border Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{DynamicResource ControlCornerRadius}"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+            </Trigger>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter Property="Background" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+              <Setter Property="BorderThickness" Value="0" />
+              <Setter Property="Padding" Value="{StaticResource ChoicePickedPadding}" />
+              <Setter Property="Foreground" Value="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- A few choices side by side with one picked, such as formats: a ListBox, so the arrow keys
+       pick. Enter is left for the panel's main button. -->
+  <Style x:Key="ChoiceListStyle" TargetType="ListBox">
+    <Setter Property="ItemContainerStyle" Value="{StaticResource ChoiceItemStyle}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="KeyboardNavigation.TabNavigation" Value="Once" />
+    <Setter Property="KeyboardNavigation.DirectionalNavigation" Value="Contained" />
+    <Setter Property="ItemsPanel">
+      <Setter.Value>
+        <ItemsPanelTemplate>
+          <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+      </Setter.Value>
+    </Setter>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBox">
+          <ItemsPresenter />
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+</ResourceDictionary>

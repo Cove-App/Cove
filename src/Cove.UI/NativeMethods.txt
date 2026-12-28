@@ -11,3 +11,13 @@ GetMonitorInfo
 GetDpiForMonitor
 SetWindowPos
 WM_DISPLAYCHANGE
+// Pill panels: remembering which window had focus, and giving it back when the panel closes.
+GetForegroundWindow
+SetForegroundWindow
+IsWindow
+IsWindowVisible
+WM_MOUSEACTIVATE
+// Menu: whether the shortcut's Space is still held down as it opens.
+GetAsyncKeyState
+// A second launch: letting the copy that's already running take focus for its Menu.
+AllowSetForegroundWindow

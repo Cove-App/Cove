@@ -1,0 +1,53 @@
+<!-- The Settings window's Shortcuts page (card S-09). Logic is in ShortcutsViewModel. -->
+<Page x:Class="Cove.SystemModules.Settings.ShortcutsPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      Title="Shortcuts"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+  <Page.Resources>
+    <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+  </Page.Resources>
+
+  <ItemsControl ItemsSource="{Binding Rows}" Margin="16" Focusable="False">
+    <ItemsControl.ItemTemplate>
+      <DataTemplate>
+        <ui:CardControl Margin="{StaticResource GapBottom}" IsEnabled="{Binding IsBuilt}" Focusable="False">
+          <ui:CardControl.Header>
+            <StackPanel>
+              <TextBlock Text="{Binding Label}">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock" BasedOn="{StaticResource BodyTextStyle}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsBuilt}" Value="False">
+                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+              <TextBlock Style="{StaticResource SecondaryTextStyle}"
+                         Text="{Binding Message}"
+                         TextWrapping="Wrap"
+                         Visibility="{Binding HasMessage, Converter={StaticResource VisibleWhenTrue}}" />
+            </StackPanel>
+          </ui:CardControl.Header>
+          <StackPanel Orientation="Horizontal">
+            <ui:Button Style="{StaticResource StandardButtonStyle}"
+                       Content="{Binding ButtonText}"
+                       Command="{Binding RecordCommand}"
+                       AutomationProperties.Name="{Binding RecordName}" />
+            <ui:Button Style="{StaticResource StandardButtonStyle}"
+                       Margin="{StaticResource GapLeft}"
+                       Content="Reset"
+                       Command="{Binding ResetCommand}"
+                       AutomationProperties.Name="{Binding ResetName}" />
+            <ui:ToggleSwitch Margin="{StaticResource GapLeft}"
+                             IsChecked="{Binding IsOn, Mode=TwoWay}"
+                             AutomationProperties.Name="{Binding SwitchName}" />
+          </StackPanel>
+        </ui:CardControl>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</Page>

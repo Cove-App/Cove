@@ -1,0 +1,25 @@
+// Win32 functions and interfaces CsWin32 generates for Cove.Files (see CLAUDE.md 7 and 10.5).
+// Explorer selection (Sources/ShellExplorerSelection.cs): which window is in front, is it Explorer
+// or the desktop, and which Windows 11 tab is active.
+GetForegroundWindow
+GetClassName
+FindWindowEx
+IServiceProvider
+IOleWindow
+// Friendly failure messages (Jobs/WindowsFileLocks.cs): which app has a file open (Restart Manager).
+RmStartSession
+RmRegisterResources
+RmGetList
+RmEndSession
+CCH_RM_SESSION_KEY
+// Copied files (Sources/ClipboardListener.cs, Sources/WindowsClipboardReader.cs): be told when the
+// clipboard changes, and read only its list of files (CF_HDROP).
+AddClipboardFormatListener
+RemoveClipboardFormatListener
+WM_CLIPBOARDUPDATE
+IsClipboardFormatAvailable
+OpenClipboard
+GetClipboardData
+CloseClipboard
+DragQueryFile
+CLIPBOARD_FORMAT
