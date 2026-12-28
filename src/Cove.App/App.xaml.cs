@@ -11,6 +11,7 @@ using Cove.Files.Jobs;
 using Cove.Files.Sources;
 using Cove.SystemModules.Media;
 using Cove.SystemModules.Quiet;
+using Cove.SystemModules.Settings;
 using Cove.SystemModules.Shortcuts;
 using Cove.UI.Files;
 using Cove.UI.Pill;
@@ -56,6 +57,7 @@ public partial class App : Application
     private RunningJobs? _runningJobs;
     private JsonSettingsStore? _settings;
     private ModuleLoader? _modules;
+    private SettingsWindowOpener? _settingsWindow;
     private Win32HotKeyRegistrar? _hotKeys;
     private ShortcutService? _shortcuts;
     private bool _quitting;
@@ -107,6 +109,12 @@ public partial class App : Application
 
         // Turns events that carry a message into alerts on the pill.
         _alertQueue = new AlertQueue(_bus, _pillController, uiThread);
+
+        // Settings (S-08): from the tray or "," in the Menu. A module switched off there takes its
+        // alerts with it.
+        _settingsWindow = new SettingsWindowOpener(_modules, _settings, _bus);
+        _pillController.SettingsRequested += (_, _) => _settingsWindow.Show();
+        _bus.Subscribe(CoveEventTypes.SettingsChanged, OnModuleSwitchesChanged);
 
         // The file engine. After the alert queue, which has to hear first that a job ended (RunningJobs).
         // A failed job's Retry goes through RunningJobs too, so the new try shows on the pill, can be
@@ -163,6 +171,25 @@ public partial class App : Application
         Log.Information("Cove stopped");
         Log.CloseAndFlush();
         base.OnExit(e);
+    }
+
+    private void OnSettingsClick(object sender, RoutedEventArgs e) => _settingsWindow?.Show();
+
+    // Runs on the UI thread (the bus delivers there).
+    private void OnModuleSwitchesChanged(CoveEvent coveEvent)
+    {
+        if (coveEvent.GetData<string>() != ModuleSwitches.SectionId || _settings is null)
+        {
+            return;
+        }
+
+        foreach (var (moduleId, isOn) in _settings.Get<ModuleSwitches>(ModuleSwitches.SectionId).Enabled)
+        {
+            if (!isOn)
+            {
+                _alertQueue?.RemoveFrom(moduleId);
+            }
+        }
     }
 
     // The second click of a double-click closes the Menu, as any click outside it does, so a double-click

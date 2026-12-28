@@ -14,7 +14,10 @@ namespace Cove.UI.Menu;
 /// </remarks>
 public static class MenuTiles
 {
-    // TODO(S-08): "," opens the Settings window. TODO(C-14): "/" starts the command bar.
+    /// <summary>The panel id the "," tile carries. It opens the Settings window, which isn't a panel.</summary>
+    public const string SettingsId = "settings";
+
+    // TODO(C-14): "/" starts the command bar.
     private static readonly (char Letter, string Label, string Glyph)[] Design =
     [
         ('D', "Files", Glyphs.Folder),
@@ -46,7 +49,8 @@ public static class MenuTiles
 
             if (panel is null || isOn(panel))
             {
-                tiles.Add(new MenuTile(label, glyph, letter.ToString(), panel?.Id));
+                var id = panel?.Id ?? (letter == ',' ? SettingsId : null);
+                tiles.Add(new MenuTile(label, glyph, letter.ToString(), id));
             }
         }
 

@@ -765,6 +765,28 @@ public sealed class AlertQueueTests : IDisposable
         Assert.Equal(new[] { "show First" }, _pill.Calls);
     }
 
+    [Fact]
+    public void RemoveFrom_DropsThatModulesShowingAndWaitingAlerts()
+    {
+        Publish(new CoveEvent("test.alert", "media", AlertPriority.DownloadFinished, "song"));
+        Publish(new CoveEvent("test.alert", "media", AlertPriority.DownloadFinished, "another song"));
+        Publish("download");
+
+        _queue.RemoveFrom("media");
+
+        Assert.Equal(new[] { "show song", "show download" }, _pill.Calls);
+    }
+
+    [Fact]
+    public void RemoveFrom_WithNothingElseWaiting_HidesThePill()
+    {
+        Publish(new CoveEvent("test.alert", "media", AlertPriority.DownloadFinished, "song"));
+
+        _queue.RemoveFrom("media");
+
+        Assert.Equal(new[] { "show song", "hide" }, _pill.Calls);
+    }
+
     // A type of its own, so these are never merged.
     private void Publish(string message, params CoveAction[] actions) =>
         Publish(new CoveEvent("test.alert", "test", AlertPriority.DownloadFinished, message) { Actions = actions });

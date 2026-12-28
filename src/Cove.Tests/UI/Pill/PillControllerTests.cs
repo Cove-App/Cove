@@ -352,7 +352,7 @@ public sealed class PillControllerTests : IDisposable
         pill.OpenMenu();
 
         Assert.Equal(PillState.Menu, pill.State);
-        Assert.Equal(new[] { "foreground", "menu files kit" }, _view.Calls);
+        Assert.Equal(new[] { "foreground", "menu files settings kit" }, _view.Calls);
     }
 
     [Fact]
@@ -507,7 +507,7 @@ public sealed class PillControllerTests : IDisposable
         Assert.Empty(files.Calls);
 
         pill.OpenMenu();
-        Assert.Equal("menu kit", _view.Calls[^1]);
+        Assert.Equal("menu settings kit", _view.Calls[^1]);
         pill.ChooseFromMenu("files"); // its shortcut, pressed in the Menu
         Assert.Equal(PillState.Menu, pill.State);
         pill.CloseMenu();
@@ -515,7 +515,7 @@ public sealed class PillControllerTests : IDisposable
         on = true;
         pill.OpenMenu();
 
-        Assert.Equal("menu files kit", _view.Calls[^1]);
+        Assert.Equal("menu files settings kit", _view.Calls[^1]);
     }
 
     [Fact]
@@ -770,6 +770,20 @@ public sealed class PillControllerTests : IDisposable
 
     private static CoveEvent Alert(string message) =>
         new(CoveEventTypes.FileArrived, "test", AlertPriority.DownloadFinished, message);
+
+    [Fact]
+    public void ChoosingSettingsInTheMenu_ClosesIt_AndAsksForTheWindow()
+    {
+        var pill = NewController(new FakePanel("files"));
+        var requests = 0;
+        pill.SettingsRequested += (_, _) => requests++;
+        pill.OpenMenu();
+
+        pill.ChooseFromMenu(Cove.UI.Menu.MenuTiles.SettingsId);
+
+        Assert.Equal(1, requests);
+        Assert.Equal(PillState.Hidden, pill.State);
+    }
 
     private PillController NewController(params IPanel[] panels) => new(_view, panels, logger: _logger);
 

@@ -86,6 +86,9 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
     /// <inheritdoc />
     public event EventHandler<bool>? AlertHoverChanged;
 
+    /// <summary>Raised when the user picks Settings in the Menu, after the Menu has closed.</summary>
+    public event EventHandler? SettingsRequested;
+
     /// <summary>What the pill is showing now.</summary>
     public PillState State { get; private set; } = PillState.Hidden;
 
@@ -176,10 +179,20 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
     /// </summary>
     public void ChooseFromMenu(string panelId)
     {
-        if (State == PillState.Menu)
+        if (State != PillState.Menu)
         {
-            OpenPanel(panelId, _menuParameters?.GetValueOrDefault(panelId));
+            return;
         }
+
+        if (panelId == MenuTiles.SettingsId)
+        {
+            // The Settings window takes focus, so it isn't given back.
+            Close(returnFocus: false);
+            SettingsRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        OpenPanel(panelId, _menuParameters?.GetValueOrDefault(panelId));
     }
 
     /// <summary>Shows an alert without taking focus, in place of any alert already showing.</summary>

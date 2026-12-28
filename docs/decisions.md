@@ -2,6 +2,10 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-27 — The Menu's comma tile opens the Settings window — David (System modules)
+- 2026-12-27 — Settings lists the pages still to come, greyed out, under Modules — David (System modules)
+- 2026-12-27 — Files, Now Playing and Quiet time each have a switch — David (System modules)
+- 2026-12-27 — Switching a module off also removes its alerts that are waiting or showing — David (System modules)
 - 2026-12-27 — Screenshots show a "Screenshot saved" alert, without a button until Copy text is built, even though Windows may show its own popup — David (System modules)
 - 2026-12-27 — A download alert only offers what Cove can do; for now that's Convert on HEIC photos — David (System modules)
 - 2026-12-27 — The song-change alert has one button, Next, not card S-06's Pause and Next, because the pill shows at most one — David (System modules)

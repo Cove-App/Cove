@@ -26,8 +26,7 @@
                             TrayLeftMouseDoubleClick="OnTrayClick">
                 <tb:TaskbarIcon.ContextMenu>
                     <ContextMenu>
-                        <!-- Greyed out until the Settings window exists (S-08). -->
-                        <MenuItem Header="_Settings" IsEnabled="False" />
+                        <MenuItem Header="_Settings" Click="OnSettingsClick" />
                         <Separator />
                         <MenuItem Header="_Quit" Click="OnQuitClick" />
                     </ContextMenu>
