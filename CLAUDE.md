@@ -58,7 +58,7 @@ Design principles (these guide every decision you suggest):
 
 - **Invisible by default.** Nothing on screen until called or until an event needs the user.
 - **Keyboard first.** Every feature works without a mouse.
-- **Polite with focus.** Alerts and Peek never take keyboard focus. Panels opened by a shortcut take focus and hand it back when they close.
+- **Polite with focus.** Alerts never take keyboard focus. Panels opened by a shortcut take focus and hand it back when they close.
 - **Never destroys data.** Never overwrite an original file. Output goes next to the original with a new name.
 - **Modular.** Each module can be switched off without affecting the others.
 - **Private.** Everything runs locally. Nothing leaves the PC unless the user explicitly uploads it.
@@ -257,7 +257,7 @@ If the human says **"stop"**, **"wait"**, **"hold on"**, or **"cancel"** at any 
 
 | Area | v1.0 (committed) | Stretch (week 4, only if on track) | Version 1.1 (do not build unless the human decides) |
 | --- | --- | --- | --- |
-| Pill and core | Tray app, saved settings, start with Windows; Hidden, Peek, Alert, Menu and Panel states; global shortcuts; Cove key Menu; command bar | Pinning | Hover reveal, choosing a monitor |
+| Pill and core | Tray app, saved settings, start with Windows; Hidden, Alert, Menu and Panel states; global shortcuts; Cove key Menu; command bar | Pinning | Hover reveal, choosing a monitor |
 | Files | Files panel; Explorer selection, copied files, drag and drop; Convert images (incl. HEIC), video, audio; Compress; Copy text (OCR); OneDrive upload; jobs with progress, cancel, failures | Shelf; documents to PDF; classic right-click menu | Google Drive, Bulk tools, PDF to images, modern Windows 11 right-click menu |
 | Media and audio | Now Playing and song alerts; Mixer (per-app volume, default devices); mic indicator and global mute | — | Per-app output device, camera indicator |
 | Productivity | Quick timers and Pomodoro; download and screenshot alerts | — | Focus mode, Auto-Sort, Devices and Battery |
@@ -404,7 +404,7 @@ Triggers (shortcuts, folder watcher, clipboard listener, media sessions,
           audio & mic, right-click helper, voice)
       │  publish CoveEvent
       ▼
- Event bus ──► Alert queue (priority, merging, quiet times) ──► Pill UI (Peek / Alert / Menu / Panel)
+ Event bus ──► Alert queue (priority, merging, quiet times) ──► Pill UI (Alert / Menu / Panel)
       ▲                                                             │ user picks an action
       │ progress / done / failed                                    ▼
       └──────────────────────────────── Action engine (IJobService: Convert, Compress, Upload, OCR)
@@ -543,14 +543,12 @@ Sizes and motion follow the design handoff (SPEC.md §5 and §14), in logical pi
 | State | Size (approx.) | Takes focus? |
 | --- | --- | --- |
 | Hidden | nothing; optional 96 × 2 hint line, 3 px from the top | — |
-| Peek | ~196 × 36 | No |
 | Alert | fits its content, up to 360 × 36 | No |
 | Menu | 360 × 64 | Yes, returns it on close |
 | Files actions | 300 × 64 | Yes, returns it on close |
 | Panel | 320–400 wide, height fits content, up to 420 | Yes, returns it on close |
 | Progress | 280 × 44 | No |
 
-- **Peek** is a short one-line update with no button (e.g. "Mic on · Discord"). It shows for about 4 s, like an alert, then hides. It never stays up while music, a timer, a job or the mic is active.
 - **Progress pill:** when Run collapses a panel into it, focus returns to the previous app. It stays until the job finishes (× cancels), then becomes the done or failed pill.
 - **Panels** that reach 420 px scroll only their content area; the header and footer (with the main button) stay fixed. Every panel uses the UI kit's panel template, including panels without a plain title (Media's tabs, Timers' + button).
 - **Esc** goes to the panel first, which steps back one level; only on the first step does Esc close the pill.
@@ -618,7 +616,7 @@ Position: top-center of the main monitor, 8 px from the top edge, in logical (DP
 
 ### 11.1 Pill (Cove.UI/Pill)
 
-- Window: borderless, transparent, topmost, no taskbar button, hidden from Alt+Tab, and **no-activate** (extended window styles `WS_EX_NOACTIVATE` and `WS_EX_TOOLWINDOW`) for Peek and Alert.
+- Window: borderless, transparent, topmost, no taskbar button, hidden from Alt+Tab, and **no-activate** (extended window styles `WS_EX_NOACTIVATE` and `WS_EX_TOOLWINDOW`) for Alert.
 - Fully transparent pixels in a layered WPF window don't receive mouse input or drops. The pill relies on this for click-through (9.5), so everything outside the visible surface stays fully transparent. Where input is needed on a see-through area, use a nearly transparent background (e.g. `#01000000`).
 - When a panel opens, remember the previously focused window **before** showing the panel; restore focus to it on close.
 - Size and position in logical pixels; recompute on DPI or display changes.
@@ -850,6 +848,7 @@ Never do any of these, even if asked. Explain why and, where it applies, tell th
 | 2026-11-10 | First version | `<fill in>` |
 | 2026-11-17 | Synced with the code and team practice: §9.2 contracts summary (K-06, K-07), `ICoveCommand`, `DisableAsync()`, planning-doc locations, `[KAN-n / card]` commit format | All three (K-06 PR) |
 | 2026-11-27 | §9.1, §9.5, §11.1 and the glossary synced with the design handoff: pill sizes, Peek, progress pill, panel scrolling, Esc, click-through, motion; §9.2 lists `IPanel.ClosesOnOutsideClick` (C-06) | Pending: all three (PR) |
+| 2026-12-28 | §1, §4, §9.1, §9.5, §11.1 and the glossary: Peek removed (C-13 dropped). Running jobs show in the progress pill; songs, the mic and timers use alerts and their panels | Pending: all three (PR) |
 
 ---
 
@@ -857,8 +856,7 @@ Never do any of these, even if asked. Explain why and, where it applies, tell th
 
 | Term | Meaning |
 | --- | --- |
-| **Pill** | Cove's window at the top-center of the screen; changes between Hidden, Peek, Alert, Menu and Panel. |
-| **Peek** | A short one-line update with no button (e.g. "Mic on · Discord"), shown for about 4 s. Never takes focus. |
+| **Pill** | Cove's window at the top-center of the screen; changes between Hidden, Alert, Menu and Panel. |
 | **Alert** | Short message with up to two buttons, shown on an event. Never takes focus. |
 | **Menu / Cove key** | Ctrl+Alt+Space; shows letters to open panels and `/` for commands. |
 | **Panel** | A full module view (Files, Media, Timer, Shelf, Settings shortcut). Takes focus while open. |
