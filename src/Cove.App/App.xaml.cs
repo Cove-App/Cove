@@ -9,6 +9,7 @@ using Cove.Files;
 using Cove.Files.Convert;
 using Cove.Files.Jobs;
 using Cove.Files.Sources;
+using Cove.SystemModules.Media;
 using Cove.SystemModules.Quiet;
 using Cove.SystemModules.Shortcuts;
 using Cove.UI.Files;
@@ -18,7 +19,6 @@ using Microsoft.Win32;
 using Serilog;
 using Wpf.Ui.Appearance;
 #if DEBUG
-using Cove.SystemModules.Media;
 using Cove.UI.Kit.Gallery;
 #endif
 
@@ -124,11 +124,9 @@ public partial class App : Application
         _shortcuts = new ShortcutService(_hotKeys, _settings, _bus);
         _shortcuts.Register("menu", DefaultShortcuts.Menu, ToggleMenu);
         _shortcuts.Register("files", DefaultShortcuts.Files, () => TogglePanel(FilesPanel.PanelId, _fileSource.GetCurrentFiles));
+        _shortcuts.Register("media", DefaultShortcuts.Media, () => TogglePanel(NowPlayingPanel.PanelId));
 #if DEBUG
         AddTestAlertsMenuItem();
-
-        // Debug only, like the media module itself (CreateModules).
-        _shortcuts.Register("media", DefaultShortcuts.Media, () => TogglePanel(NowPlayingPanel.PanelId));
 #endif
 
         // The guard raises this on a thread-pool thread, so hop to the UI thread before doing anything.
@@ -182,16 +180,9 @@ public partial class App : Application
         }
     }
 
-    // Every module Cove runs. Now Playing is in Debug builds only until its song alerts are
-    // finished (S-06).
+    // Every module Cove runs.
     private static IModule[] CreateModules(IEventBus bus) =>
-    [
-        new FilesModule(bus),
-        new QuietModule(bus),
-#if DEBUG
-        new MediaModule(bus),
-#endif
-    ];
+        [new FilesModule(bus), new QuietModule(bus), new MediaModule(bus)];
 
     // What the file engine can do so far. A card that adds an action adds its runner here (and in
     // Cove.Cli), and switches it on in the Files panel in CanDo, just below.

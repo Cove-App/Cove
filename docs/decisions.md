@@ -2,6 +2,8 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-27 — The song-change alert has one button, Next, not card S-06's Pause and Next, because the pill shows at most one — David (System modules)
+- 2026-12-27 — The song-change alert shows for the normal 4 s, not card S-06's 3 s — David (System modules)
 - 2026-12-27 — A switched-off module has no tile in the Menu and its panel doesn't open; grey only means "not built yet" — Qadeer (Lead)
 - 2026-12-27 — The Menu always shows the design's seven tiles; one without a panel yet is greyed out and lights up by itself once a panel has its letter, and a panel with any other letter gets a tile after them — Qadeer (Lead)
 - 2026-12-27 — Ctrl+Alt+Space while a panel is open switches to the Menu and closes that panel; if that was Files with a list, D brings the same list back instead of reading Explorer. The panels' own shortcuts still just close it — Qadeer (Lead)

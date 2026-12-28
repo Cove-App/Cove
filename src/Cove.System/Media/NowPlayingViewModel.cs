@@ -138,7 +138,8 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
 
             HasPlayer = snapshot is not null;
             IsPlaying = snapshot?.IsPlaying ?? false;
-            Title = snapshot?.Song.Title ?? NothingPlaying;
+            // The title can be blank for a moment while a player switches tracks.
+            Title = string.IsNullOrWhiteSpace(snapshot?.Song.Title) ? NothingPlaying : snapshot.Song.Title;
             Artist = snapshot?.Song.Artist ?? string.Empty;
             Cover = ToImage(snapshot?.Song.AlbumArt);
 

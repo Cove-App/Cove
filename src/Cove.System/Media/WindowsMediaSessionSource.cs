@@ -39,6 +39,12 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource
     // The app the user picked, or null to follow Windows' current session.
     private string? _pickedAppId;
 
+    // Every open session, watched for song alerts from any app. Guarded by _lock.
+    private readonly List<GlobalSystemMediaTransportControlsSession> _watched = new();
+
+    /// <inheritdoc />
+    public event EventHandler? AnyPlayerChanged;
+
     /// <inheritdoc />
     public event EventHandler? Changed;
 
@@ -65,6 +71,7 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource
             _manager.CurrentSessionChanged += OnCurrentSessionChanged;
             _manager.SessionsChanged += OnSessionsChanged;
             FollowSession();
+            WatchAll();
         }
     }
 
@@ -77,24 +84,71 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource
             session = _session;
         }
 
+        return session is null ? null : await ReadSessionAsync(session);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<MediaSnapshot>> ReadAllAsync()
+    {
+        List<GlobalSystemMediaTransportControlsSession> sessions;
+        lock (_lock)
+        {
+            sessions = _watched.DistinctBy(session => session.SourceAppUserModelId).ToList();
+        }
+
+        var snapshots = new List<MediaSnapshot>();
+        foreach (var session in sessions)
+        {
+            if (await ReadSessionAsync(session) is { } snapshot)
+            {
+                snapshots.Add(snapshot);
+            }
+        }
+
+        return snapshots;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> NextAsync(string appId)
+    {
+        GlobalSystemMediaTransportControlsSession? session;
+        lock (_lock)
+        {
+            session = FindSession(appId);
+        }
+
         if (session is null)
         {
-            return null;
+            return false;
         }
 
         try
         {
+            return await session.TrySkipNextAsync().AsTask();
+        }
+        catch (COMException ex)
+        {
+            Log.Debug(ex, "Media session went away while skipping");
+            return false;
+        }
+    }
+
+    // One app's song and whether it's playing, or null if it closed meanwhile.
+    private static async Task<MediaSnapshot?> ReadSessionAsync(GlobalSystemMediaTransportControlsSession session)
+    {
+        try
+        {
             var properties = await session.TryGetMediaPropertiesAsync().AsTask();
 
-            // Some players briefly report an empty title while switching tracks. Treat that as
-            // "nothing playing" rather than publishing a blank song; the real one follows a moment later.
-            if (properties is null || string.IsNullOrWhiteSpace(properties.Title))
+            if (properties is null)
             {
                 return null;
             }
 
+            // Some players briefly report an empty title while switching tracks. It's passed on, so the
+            // tracker can tell that apart from the player closing.
             byte[]? albumArt = await ReadAlbumArtAsync(properties.Thumbnail);
-            var song = new SongInfo(properties.Title, properties.Artist ?? string.Empty, albumArt, session.SourceAppUserModelId);
+            var song = new SongInfo(properties.Title ?? string.Empty, properties.Artist ?? string.Empty, albumArt, session.SourceAppUserModelId);
             bool isPlaying = session.GetPlaybackInfo()?.PlaybackStatus
                 == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
 
@@ -232,8 +286,41 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource
             }
 
             WatchSession(null);
+            WatchAll();
         }
     }
+
+    // Moves the any-app subscriptions to the sessions open now (to none once _manager is null).
+    // Call only while holding _lock.
+    private void WatchAll()
+    {
+        foreach (var session in _watched)
+        {
+            session.MediaPropertiesChanged -= OnAnyPropertiesChanged;
+            session.PlaybackInfoChanged -= OnAnyPlaybackChanged;
+        }
+
+        _watched.Clear();
+        if (_manager is null)
+        {
+            return;
+        }
+
+        foreach (var session in _manager.GetSessions())
+        {
+            session.MediaPropertiesChanged += OnAnyPropertiesChanged;
+            session.PlaybackInfoChanged += OnAnyPlaybackChanged;
+            _watched.Add(session);
+        }
+    }
+
+    private void OnAnyPropertiesChanged(
+        GlobalSystemMediaTransportControlsSession sender, MediaPropertiesChangedEventArgs args) =>
+        AnyPlayerChanged?.Invoke(this, EventArgs.Empty);
+
+    private void OnAnyPlaybackChanged(
+        GlobalSystemMediaTransportControlsSession sender, PlaybackInfoChangedEventArgs args) =>
+        AnyPlayerChanged?.Invoke(this, EventArgs.Empty);
 
     // Moves our subscriptions from the old current session to the new one (or to none).
     // Call only while holding _lock.
@@ -283,8 +370,17 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource
     private void OnSessionsChanged(
         GlobalSystemMediaTransportControlsSessionManager sender, SessionsChangedEventArgs args)
     {
+        lock (_lock)
+        {
+            if (!_disposed)
+            {
+                WatchAll();
+            }
+        }
+
         Refollow();
         PlayersChanged?.Invoke(this, EventArgs.Empty);
+        AnyPlayerChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void Refollow()

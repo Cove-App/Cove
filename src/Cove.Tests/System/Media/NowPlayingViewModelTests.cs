@@ -36,6 +36,14 @@ public sealed class NowPlayingViewModelTests : IDisposable
         Assert.Equal("Pause", _model.PlayPauseLabel);
     }
 
+    [Fact]
+    public void ABlankTitle_IsShownAsNothingPlaying()
+    {
+        _source.ChangeTo(Snapshot(string.Empty, isPlaying: true));
+
+        Assert.Equal("Nothing playing", _model.Title);
+    }
+
     [Theory]
     [InlineData(true, "pause")]
     [InlineData(false, "play")]
