@@ -41,13 +41,11 @@ public sealed class FilesPanel(
     /// with any, so going by way of the Menu doesn't lose the list. Only otherwise the files selected in
     /// Explorer. Call this before the Menu opens, since that closes the panel and takes focus.
     /// </summary>
-    public IReadOnlyList<string> FilesForMenu(IFileSource selection)
-    {
-        ArgumentNullException.ThrowIfNull(selection);
-        return _open is { Files.Count: > 0 } open
+    /// <param name="selection">Reads the files selected in Explorer. Null leaves Explorer out.</param>
+    public IReadOnlyList<string> FilesForMenu(IFileSource? selection) =>
+        _open is { Files.Count: > 0 } open
             ? open.Files.Select(file => file.FullPath).ToList()
-            : selection.GetCurrentFiles();
-    }
+            : selection?.GetCurrentFiles() ?? [];
 
     public object CreateView()
     {

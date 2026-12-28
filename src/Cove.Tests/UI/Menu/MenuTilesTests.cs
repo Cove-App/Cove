@@ -9,7 +9,7 @@ public sealed class MenuTilesTests
     [Fact]
     public void WithNoPanels_TheDesignsSevenShow_AllGreyedOut()
     {
-        var tiles = MenuTiles.For([]);
+        var tiles = MenuTiles.For([], _ => true);
 
         Assert.Equal(
             new[] { "Files D", "Media M", "Timer T", "Shelf S", "Mic A", "Settings ,", "Type /" },
@@ -21,7 +21,7 @@ public sealed class MenuTilesTests
     public void APanel_LightsUpTheTileWithItsLetter_WhichKeepsItsShortName()
     {
         // S-05's panel: no change to the Menu needed.
-        var tiles = MenuTiles.For([new Panel("media", "Now Playing", 'm'), new Panel("files", "Files", 'D')]);
+        var tiles = MenuTiles.For([new Panel("media", "Now Playing", 'm'), new Panel("files", "Files", 'D')], _ => true);
 
         Assert.Equal(7, tiles.Count);
         Assert.Equal(new[] { "files", "media" }, tiles.Select(tile => tile.PanelId).OfType<string>());
@@ -31,11 +31,23 @@ public sealed class MenuTilesTests
     [Fact]
     public void PanelsWithOtherLetters_GetATileAfterTheSeven_WithTheirOwnTitle()
     {
-        var tiles = MenuTiles.For([new Panel("kit", "UI kit", 'k'), new Panel("files", "Files", 'D'), new Panel("jobs", "Jobs", 'J')]);
+        var tiles = MenuTiles.For([new Panel("kit", "UI kit", 'k'), new Panel("files", "Files", 'D'), new Panel("jobs", "Jobs", 'J')], _ => true);
 
         Assert.Equal(9, tiles.Count);
         Assert.Equal(new MenuTile("UI kit", Glyphs.OtherPanel, "K", "kit"), tiles[7]);
         Assert.Equal(new MenuTile("Jobs", Glyphs.OtherPanel, "J", "jobs"), tiles[8]);
+    }
+
+    [Fact]
+    public void ASwitchedOffPanel_HasNoTile_WhileOnesNotBuiltYetStayGrey()
+    {
+        IPanel[] panels = [new Panel("files", "Files", 'D'), new Panel("media", "Now Playing", 'M'), new Panel("jobs", "Jobs", 'J')];
+
+        var tiles = MenuTiles.For(panels, panel => panel.Id == "media");
+
+        Assert.Equal(
+            new[] { "Media media", "Timer ", "Shelf ", "Mic ", "Settings ", "Type " },
+            tiles.Select(tile => $"{tile.Label} {tile.PanelId}"));
     }
 
     private sealed record Panel(string Id, string Title, char MenuLetter) : IPanel

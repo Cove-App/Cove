@@ -54,6 +54,17 @@ public sealed class FilesPanelTests
         Assert.Equal(new[] { Selected }, panel.FilesForMenu(new Explorer()));
     });
 
+    [Fact]
+    public void ExplorerLeftOut_TheMenuStillKeepsAnOpenList() => Run(() =>
+    {
+        var panel = NewPanel();
+        Assert.Empty(panel.FilesForMenu(selection: null));
+
+        Open(panel, new[] { Photo });
+
+        Assert.Equal(new[] { Photo }, panel.FilesForMenu(selection: null));
+    });
+
     // File sizes come back on this thread's message loop, which never runs, so they stay unread.
     private static void Run(Action test) => StaThread.Run(() =>
     {

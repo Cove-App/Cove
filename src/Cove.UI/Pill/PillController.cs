@@ -34,6 +34,7 @@ namespace Cove.UI.Pill;
 public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
 {
     private readonly IPillView _view;
+    private readonly Func<IPanel, bool> _isOn;
     private readonly ILogger? _logger;
     private readonly Dictionary<string, IPanel> _panels = new(StringComparer.Ordinal);
 
@@ -49,13 +50,20 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
     private nint _focusToReturn;
 
     /// <param name="view">The pill's window.</param>
-    /// <param name="panels">Every panel modules offer. A duplicate id or menu letter is logged and skipped.</param>
+    /// <param name="panels">
+    /// Every panel modules offer, also while a module is off. A duplicate id or menu letter is logged and skipped.
+    /// </param>
+    /// <param name="isOn">
+    /// Whether a panel's module is on. Asked each time the Menu or a panel opens, so it follows the
+    /// switches in Settings. Left out, every panel is on.
+    /// </param>
     /// <param name="logger">Where panel failures are logged. Leave it out to use Cove's log; tests pass their own.</param>
-    public PillController(IPillView view, IEnumerable<IPanel> panels, ILogger? logger = null)
+    public PillController(IPillView view, IEnumerable<IPanel> panels, Func<IPanel, bool>? isOn = null, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(panels);
         _view = view;
+        _isOn = isOn ?? (_ => true);
         _logger = logger;
         Register(panels);
 
@@ -90,6 +98,12 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
         if (!_panels.TryGetValue(panelId, out var panel))
         {
             Logger.Warning("No panel has the id {PanelId}, so nothing opened", panelId);
+            return;
+        }
+
+        if (!_isOn(panel))
+        {
+            Logger.Information("Panel {PanelId}'s module is off, so nothing opened", panelId);
             return;
         }
 
@@ -144,7 +158,7 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
         LeaveOpenPanel();
         _menuParameters = panelParameters;
         State = PillState.Menu;
-        _view.ShowMenu(MenuTiles.For(_panels.Values));
+        _view.ShowMenu(MenuTiles.For(_panels.Values, _isOn));
     }
 
     /// <summary>Closes the Menu and gives focus back. Does nothing if it isn't open.</summary>

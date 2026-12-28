@@ -182,7 +182,7 @@ public sealed class KitStylesTests
         var pill = new CapsuleBorder
         {
             Style = (Style)Application.Current.FindResource("PillMenuSurfaceStyle"),
-            Child = new MenuView(MenuTiles.For([]), spaceIsDown: false),
+            Child = new MenuView(MenuTiles.For([], _ => true), spaceIsDown: false),
         };
         LayOut(pill);
         return pill.DesiredSize;
@@ -209,7 +209,7 @@ public sealed class KitStylesTests
         (KeyTipTile Files, Func<int> Pressed) Open(bool spaceIsDown)
         {
             var count = 0;
-            var view = new MenuView(MenuTiles.For([new FilesPanel(_ => { }, (_, _) => true)]), spaceIsDown);
+            var view = new MenuView(MenuTiles.For([new FilesPanel(_ => { }, (_, _) => true)], _ => true), spaceIsDown);
             view.PanelChosen += (_, _) => count++;
             LayOut(view);
             return (Descendants(view).OfType<KeyTipTile>().First(), () => count);

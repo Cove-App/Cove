@@ -494,6 +494,31 @@ public sealed class PillControllerTests : IDisposable
     }
 
     [Fact]
+    public void APanelWhoseModuleIsOff_DoesNotOpen_AndHasNoTile_UntilItIsBackOn()
+    {
+        var on = false;
+        var files = new FakePanel("files", 'D');
+        var pill = new PillController(_view, [files, new FakePanel("kit", 'K')], panel => panel.Id != "files" || on, _logger);
+
+        pill.OpenPanel("files");
+
+        Assert.Equal(PillState.Hidden, pill.State);
+        Assert.Empty(_view.Calls); // the app the user is in keeps focus
+        Assert.Empty(files.Calls);
+
+        pill.OpenMenu();
+        Assert.Equal("menu kit", _view.Calls[^1]);
+        pill.ChooseFromMenu("files"); // its shortcut, pressed in the Menu
+        Assert.Equal(PillState.Menu, pill.State);
+        pill.CloseMenu();
+
+        on = true;
+        pill.OpenMenu();
+
+        Assert.Equal("menu files kit", _view.Calls[^1]);
+    }
+
+    [Fact]
     public void ShowAlert_WhileTheMenuIsOpen_IsTurnedDown()
     {
         var pill = NewController(new FakePanel("files", 'D'));
@@ -746,7 +771,7 @@ public sealed class PillControllerTests : IDisposable
     private static CoveEvent Alert(string message) =>
         new(CoveEventTypes.FileArrived, "test", AlertPriority.DownloadFinished, message);
 
-    private PillController NewController(params IPanel[] panels) => new(_view, panels, _logger);
+    private PillController NewController(params IPanel[] panels) => new(_view, panels, logger: _logger);
 
     /// <summary>
     /// Records what the controller asks of the window. Showing a panel moves focus to the pill,

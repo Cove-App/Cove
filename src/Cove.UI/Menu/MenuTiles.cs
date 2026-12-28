@@ -6,7 +6,7 @@ namespace Cove.UI.Menu;
 /// <summary>
 /// Works out the Menu's tiles from the panels that exist. The design's seven always show, in its order
 /// (SPEC.md §6), and one lights up by itself once a panel has its letter. A panel with any other letter
-/// gets a tile after them.
+/// gets a tile after them. A panel that's switched off has no tile at all: grey means "not built yet".
 /// </summary>
 /// <remarks>
 /// Icons and short names are listed here because <see cref="IPanel"/> has no icon, and its title can be
@@ -27,9 +27,12 @@ public static class MenuTiles
     ];
 
     /// <summary>The tiles for these panels. Each panel needs its own letter; capitals make no difference.</summary>
-    public static IReadOnlyList<MenuTile> For(IEnumerable<IPanel> panels)
+    /// <param name="panels">Every panel Cove has, also those that are switched off.</param>
+    /// <param name="isOn">Whether a panel's module is on.</param>
+    public static IReadOnlyList<MenuTile> For(IEnumerable<IPanel> panels, Func<IPanel, bool> isOn)
     {
         ArgumentNullException.ThrowIfNull(panels);
+        ArgumentNullException.ThrowIfNull(isOn);
 
         var others = panels.ToList();
         var tiles = new List<MenuTile>();
@@ -41,10 +44,13 @@ public static class MenuTiles
                 others.Remove(panel);
             }
 
-            tiles.Add(new MenuTile(label, glyph, letter.ToString(), panel?.Id));
+            if (panel is null || isOn(panel))
+            {
+                tiles.Add(new MenuTile(label, glyph, letter.ToString(), panel?.Id));
+            }
         }
 
-        tiles.AddRange(others.Select(panel => new MenuTile(
+        tiles.AddRange(others.Where(isOn).Select(panel => new MenuTile(
             panel.Title, Glyphs.OtherPanel, char.ToUpperInvariant(panel.MenuLetter).ToString(), panel.Id)));
         return tiles;
     }
