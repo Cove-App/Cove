@@ -17,6 +17,15 @@ public interface IMediaSessionSource : IDisposable
     /// </summary>
     event EventHandler? Changed;
 
+    /// <summary>
+    /// Fires when the current song's position or length is reported again. Separate from
+    /// <see cref="Changed"/> because it can fire often. Raised on a background thread.
+    /// </summary>
+    event EventHandler? TimelineChanged;
+
+    /// <summary>Fires when an app opens or closes its media. Raised on a background thread.</summary>
+    event EventHandler? PlayersChanged;
+
     /// <summary>Connects to Windows' media session manager and starts watching for changes.</summary>
     /// <param name="cancellationToken">Cancelled if Cove is quitting while this is still starting.</param>
     Task StartAsync(CancellationToken cancellationToken);
@@ -24,6 +33,19 @@ public interface IMediaSessionSource : IDisposable
     /// <summary>Reads what's playing right now.</summary>
     /// <returns>The current song and whether it's playing, or null if no player is open.</returns>
     Task<MediaSnapshot?> ReadCurrentAsync();
+
+    /// <summary>Reads where the current song is.</summary>
+    /// <returns>Its position and length, or null if no player is open.</returns>
+    MediaTimeline? ReadTimeline();
+
+    /// <summary>Every app with media open, paused ones included.</summary>
+    IReadOnlyList<MediaPlayerInfo> ListPlayers();
+
+    /// <summary>
+    /// Makes <paramref name="appId"/> the current player, for reading and controls, until it closes.
+    /// Does nothing if that app has no media open.
+    /// </summary>
+    void SelectPlayer(string appId);
 
     /// <summary>Asks the current player to play.</summary>
     /// <returns>True if the player accepted; false if there's no player or it ignored the request.</returns>

@@ -13,6 +13,16 @@ internal sealed class FakeMediaSessionSource : IMediaSessionSource
 
     public event EventHandler? Changed;
 
+    public event EventHandler? TimelineChanged;
+
+    public event EventHandler? PlayersChanged;
+
+    /// <summary>What ReadTimeline answers.</summary>
+    public MediaTimeline? Timeline { get; private set; }
+
+    /// <summary>What ListPlayers answers.</summary>
+    public IReadOnlyList<MediaPlayerInfo> Players { get; private set; } = [];
+
     /// <summary>True once StartAsync was called.</summary>
     public bool Started { get; private set; }
 
@@ -40,6 +50,26 @@ internal sealed class FakeMediaSessionSource : IMediaSessionSource
         _current = snapshot;
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>Pretends the player reported a new position.</summary>
+    public void ChangeTimelineTo(MediaTimeline? timeline)
+    {
+        Timeline = timeline;
+        TimelineChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Pretends apps opened or closed their media.</summary>
+    public void ChangePlayersTo(params MediaPlayerInfo[] players)
+    {
+        Players = players;
+        PlayersChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public MediaTimeline? ReadTimeline() => Timeline;
+
+    public IReadOnlyList<MediaPlayerInfo> ListPlayers() => Players;
+
+    public void SelectPlayer(string appId) => _controls.Add($"select {appId}");
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
