@@ -19,7 +19,7 @@ namespace Cove.Core.Events;
 /// so it can't change just as the user clicks its button (Lead, 2026-12-27).
 /// </para>
 /// <para>
-/// While a panel is open the pill turns alerts down, and they're held. When the panel closes, at
+/// While a panel or the Menu is open the pill turns alerts down, and they're held. When it closes, at
 /// most one shows ("one thing at a time", SPEC.md §1): the most important wins, and the newest among
 /// equals. Held alerts older than <see cref="HeldAlertMaxAge"/> are dropped, except failures and
 /// "timer done", since a module can't take an alert back yet (K-08). An alert the panel opened over

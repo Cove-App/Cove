@@ -11,6 +11,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using Cove.Core.Contracts;
 using Cove.UI.Kit;
+using Cove.UI.Menu;
 using Serilog;
 using Windows.Win32;
 using Windows.Win32.Foundation;
@@ -23,7 +24,7 @@ namespace Cove.UI.Pill;
 
 /// <summary>
 /// The pill: Cove's one window, centred at the top of the main monitor. It stays on top, has no
-/// taskbar button, isn't in Alt+Tab, and takes focus only in states that need it (a panel).
+/// taskbar button, isn't in Alt+Tab, and takes focus only in states that need it (the Menu or a panel).
 /// <see cref="PillController"/> decides what it shows, through <see cref="IPillView"/>.
 /// </summary>
 /// <remarks>
@@ -56,6 +57,7 @@ public sealed partial class PillWindow : Window, IPillView
 
     private readonly Style _alertSurfaceStyle;
     private readonly Style _progressSurfaceStyle;
+    private readonly Style _menuSurfaceStyle;
     private readonly Style _panelSurfaceStyle;
     private readonly Style _alertTextStyle;
     private readonly Style _iconStyle;
@@ -82,6 +84,7 @@ public sealed partial class PillWindow : Window, IPillView
         InitializeComponent();
         _alertSurfaceStyle = (Style)FindResource("PillAlertSurfaceStyle");
         _progressSurfaceStyle = (Style)FindResource("PillProgressSurfaceStyle");
+        _menuSurfaceStyle = (Style)FindResource("PillMenuSurfaceStyle");
         _panelSurfaceStyle = (Style)FindResource("PillPanelSurfaceStyle");
         _alertTextStyle = (Style)FindResource("PillAlertTextStyle");
         _iconStyle = (Style)FindResource("PillIconStyle");
@@ -124,6 +127,9 @@ public sealed partial class PillWindow : Window, IPillView
     public event EventHandler? ClickedOutside;
 
     /// <inheritdoc />
+    public event EventHandler<string>? MenuPanelChosen;
+
+    /// <inheritdoc />
     public event EventHandler<CoveAction>? AlertActionClicked;
 
     /// <inheritdoc />
@@ -149,6 +155,15 @@ public sealed partial class PillWindow : Window, IPillView
     public void ShowProgress(PillProgress progress)
     {
         ShowState(PillState.Progress, new ProgressPillView { DataContext = progress }, _progressSurfaceStyle);
+        AutomationProperties.SetName(this, "Cove");
+    }
+
+    /// <inheritdoc />
+    public void ShowMenu(IReadOnlyList<MenuTile> tiles)
+    {
+        var menu = new MenuView(tiles, IsSpaceDown());
+        menu.PanelChosen += (_, panelId) => MenuPanelChosen?.Invoke(this, panelId);
+        ShowState(PillState.Menu, menu, _menuSurfaceStyle);
         AutomationProperties.SetName(this, "Cove");
     }
 
@@ -274,6 +289,10 @@ public sealed partial class PillWindow : Window, IPillView
     private static QuinticEase Decelerate() => new() { EasingMode = EasingMode.EaseOut };
 
     private static QuinticEase Accelerate() => new() { EasingMode = EasingMode.EaseIn };
+
+    // Whether Space is held down right now, in whichever app (see GetAsyncKeyState in Microsoft's docs:
+    // the top bit, which makes the number negative, means "down").
+    private static bool IsSpaceDown() => PInvoke.GetAsyncKeyState(KeyInterop.VirtualKeyFromKey(Key.Space)) < 0;
 
     // Starts from wherever the value is now, so an interrupted slide carries on smoothly.
     private static DoubleAnimation AnimateTo(double to, Duration duration, IEasingFunction easing) =>
@@ -436,7 +455,7 @@ public sealed partial class PillWindow : Window, IPillView
         // shortcut press (see SetForegroundWindow in Microsoft's docs); otherwise Activate fails.
         if (!Activate())
         {
-            Log.Warning("Windows didn't let the pill take focus, so the panel is shown without it");
+            Log.Warning("Windows didn't let the pill take focus, so the {State} is shown without it", _shownState);
         }
 
         // Once it's laid out, focus the panel's first control, unless the panel already chose one.
@@ -462,7 +481,7 @@ public sealed partial class PillWindow : Window, IPillView
         styles |= WINDOW_EX_STYLE.WS_EX_TOOLWINDOW;
 
         // WS_EX_NOACTIVATE: showing or clicking the pill never takes focus from the app you're in.
-        // Only a state that takes focus (a panel) switches it off.
+        // Only a state that takes focus (the Menu or a panel) switches it off.
         styles = activatable
             ? styles & ~WINDOW_EX_STYLE.WS_EX_NOACTIVATE
             : styles | WINDOW_EX_STYLE.WS_EX_NOACTIVATE;

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Cove.Core.Contracts;
+using Cove.UI.Menu;
 using Cove.UI.Pill;
 using Serilog;
 using Serilog.Core;
@@ -344,6 +345,205 @@ public sealed class PillControllerTests : IDisposable
     }
 
     [Fact]
+    public void OpenMenu_RemembersFocusFirst_ThenShowsATileForEachPanel()
+    {
+        var pill = NewController(new FakePanel("files", 'D'), new FakePanel("kit", 'K'));
+
+        pill.OpenMenu();
+
+        Assert.Equal(PillState.Menu, pill.State);
+        Assert.Equal(new[] { "foreground", "menu files kit" }, _view.Calls);
+    }
+
+    [Fact]
+    public void ChoosingATile_OpensItsPanel_WithWhatWasReadBeforeTheMenuOpened()
+    {
+        var files = new FakePanel("files", 'D');
+        var media = new FakePanel("media", 'M');
+        var pill = NewController(files, media);
+        var selected = new[] { @"C:\photo.heic" };
+
+        pill.OpenMenu(new Dictionary<string, object?> { ["files"] = selected });
+        _view.ChooseTile("files");
+
+        Assert.Equal(PillState.Panel, pill.State);
+        Assert.Same(selected, files.OpenedWith);
+
+        pill.OpenMenu(new Dictionary<string, object?> { ["files"] = selected });
+        _view.ChooseTile("media");
+
+        Assert.Equal(new[] { "create", "opened" }, media.Calls);
+        Assert.Null(media.OpenedWith);
+    }
+
+    [Fact]
+    public void ClosingAPanelOpenedFromTheMenu_GivesFocusBackToTheOriginalApp()
+    {
+        var pill = NewController(new FakePanel("files", 'D'));
+        var closed = 0;
+        pill.PanelClosed += (_, _) => closed++;
+        pill.OpenMenu();
+        _view.ChooseTile("files");
+        Assert.Equal(0, closed); // held alerts wait for the panel too
+        _view.Calls.Clear();
+
+        _view.PressEscape();
+
+        Assert.Equal(PillState.Hidden, pill.State);
+        Assert.Equal(new[] { "hide", $"focus {WordWindow}" }, _view.Calls);
+        Assert.Equal(1, closed);
+    }
+
+    [Theory]
+    [InlineData(true)] // Esc
+    [InlineData(false)] // Ctrl+Alt+Space again
+    public void ClosingTheMenu_GivesFocusBack_AndLetsHeldAlertsShow(bool withEscape)
+    {
+        var pill = NewController(new FakePanel("files", 'D'));
+        var closed = 0;
+        pill.PanelClosed += (_, _) => closed++;
+        pill.OpenMenu();
+        _view.Calls.Clear();
+
+        if (withEscape)
+        {
+            _view.PressEscape();
+        }
+        else
+        {
+            pill.CloseMenu();
+        }
+
+        Assert.Equal(PillState.Hidden, pill.State);
+        Assert.Equal(new[] { "hide", $"focus {WordWindow}" }, _view.Calls);
+        Assert.Equal(1, closed);
+    }
+
+    [Fact]
+    public void ClickOutside_ClosesTheMenu_WithoutMovingFocus()
+    {
+        var pill = NewController(new FakePanel("files", 'D'));
+        pill.OpenMenu();
+        _view.Calls.Clear();
+
+        _view.ClickOutside();
+
+        Assert.Equal(PillState.Hidden, pill.State);
+        Assert.Equal(new[] { "hide" }, _view.Calls);
+    }
+
+    [Fact]
+    public void OpenMenu_OverAPanel_ClosesThePanel_AndFocusStillGoesBackToTheOriginalApp()
+    {
+        var files = new FakePanel("files", 'D');
+        var pill = NewController(files);
+        pill.OpenPanel("files");
+
+        pill.OpenMenu();
+
+        Assert.Equal(PillState.Menu, pill.State);
+        Assert.Equal(new[] { "create", "opened", "closed" }, files.Calls);
+        _view.Calls.Clear();
+
+        pill.CloseMenu();
+
+        Assert.Equal(new[] { "hide", $"focus {WordWindow}" }, _view.Calls);
+    }
+
+    [Fact]
+    public void ClosePanel_FromAModule_LeavesTheMenuOpen()
+    {
+        var pill = NewController(new FakePanel("files", 'D'));
+        pill.OpenMenu();
+
+        pill.ClosePanel();
+
+        Assert.Equal(PillState.Menu, pill.State);
+    }
+
+    [Fact]
+    public void ChooseFromMenu_AndCloseMenu_DoNothingWhenTheMenuIsNotOpen()
+    {
+        var files = new FakePanel("files", 'D');
+        var pill = NewController(files);
+
+        pill.ChooseFromMenu("files");
+        pill.CloseMenu();
+
+        Assert.Equal(PillState.Hidden, pill.State);
+        Assert.Empty(files.Calls);
+        Assert.Empty(_view.Calls);
+
+        pill.OpenPanel("files");
+        pill.CloseMenu();
+
+        Assert.Equal(PillState.Panel, pill.State);
+    }
+
+    [Fact]
+    public void ATileWhosePanelFails_ClosesTheMenu_AndFocusGoesBack()
+    {
+        var pill = NewController(new FakePanel("files", 'D') { FailIn = nameof(IPanel.CreateView) });
+        pill.OpenMenu();
+        _view.Calls.Clear();
+
+        _view.ChooseTile("files");
+
+        Assert.Equal(PillState.Hidden, pill.State);
+        Assert.Equal(new[] { "hide", $"focus {WordWindow}" }, _view.Calls);
+    }
+
+    [Fact]
+    public void APanelWhoseModuleIsOff_DoesNotOpen_AndHasNoTile_UntilItIsBackOn()
+    {
+        var on = false;
+        var files = new FakePanel("files", 'D');
+        var pill = new PillController(_view, [files, new FakePanel("kit", 'K')], panel => panel.Id != "files" || on, _logger);
+
+        pill.OpenPanel("files");
+
+        Assert.Equal(PillState.Hidden, pill.State);
+        Assert.Empty(_view.Calls); // the app the user is in keeps focus
+        Assert.Empty(files.Calls);
+
+        pill.OpenMenu();
+        Assert.Equal("menu kit", _view.Calls[^1]);
+        pill.ChooseFromMenu("files"); // its shortcut, pressed in the Menu
+        Assert.Equal(PillState.Menu, pill.State);
+        pill.CloseMenu();
+
+        on = true;
+        pill.OpenMenu();
+
+        Assert.Equal("menu files kit", _view.Calls[^1]);
+    }
+
+    [Fact]
+    public void ShowAlert_WhileTheMenuIsOpen_IsTurnedDown()
+    {
+        var pill = NewController(new FakePanel("files", 'D'));
+        pill.OpenMenu();
+
+        Assert.False(pill.ShowAlert(Alert("Song")));
+
+        Assert.Equal(PillState.Menu, pill.State);
+    }
+
+    [Fact]
+    public void TheMenuOpenedDuringProgress_ShowsInItsPlace_ThenProgressComesBack()
+    {
+        var pill = NewController(new FakePanel("files", 'D'));
+        pill.ShowProgress(new PillProgress(() => { }) { Label = "Converting" });
+        pill.OpenMenu();
+        _view.Calls.Clear();
+
+        _view.PressEscape();
+
+        Assert.Equal(PillState.Progress, pill.State);
+        Assert.Equal(new[] { "progress Converting", $"focus {WordWindow}" }, _view.Calls);
+    }
+
+    [Fact]
     public void ShowAlert_ThenHideAlert()
     {
         var pill = NewController();
@@ -571,7 +771,7 @@ public sealed class PillControllerTests : IDisposable
     private static CoveEvent Alert(string message) =>
         new(CoveEventTypes.FileArrived, "test", AlertPriority.DownloadFinished, message);
 
-    private PillController NewController(params IPanel[] panels) => new(_view, panels, _logger);
+    private PillController NewController(params IPanel[] panels) => new(_view, panels, logger: _logger);
 
     /// <summary>
     /// Records what the controller asks of the window. Showing a panel moves focus to the pill,
@@ -588,6 +788,8 @@ public sealed class PillControllerTests : IDisposable
         public event EventHandler? ClickedOutside;
 
         public event EventHandler? ClickedWhileUnfocused;
+
+        public event EventHandler<string>? MenuPanelChosen;
 
         public event EventHandler<CoveAction>? AlertActionClicked;
 
@@ -610,6 +812,12 @@ public sealed class PillControllerTests : IDisposable
         public void ShowAlert(CoveEvent alert) => Calls.Add($"alert {alert.Message}");
 
         public void ShowProgress(PillProgress progress) => Calls.Add($"progress {progress.Label}");
+
+        public void ShowMenu(IReadOnlyList<MenuTile> tiles)
+        {
+            Calls.Add($"menu {string.Join(' ', tiles.Select(tile => tile.PanelId).OfType<string>())}");
+            _foreground = PillHandle;
+        }
 
         public bool ShowPanel(string title, object view)
         {
@@ -635,6 +843,8 @@ public sealed class PillControllerTests : IDisposable
         public void ClickClose() => CloseRequested?.Invoke(this, EventArgs.Empty);
 
         public void PressEscape() => EscapePressed?.Invoke(this, EventArgs.Empty);
+
+        public void ChooseTile(string panelId) => MenuPanelChosen?.Invoke(this, panelId);
 
         public void ClickAlertButton(CoveAction action) => AlertActionClicked?.Invoke(this, action);
 

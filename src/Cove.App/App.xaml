@@ -21,7 +21,9 @@
 
             <tb:TaskbarIcon x:Key="TrayIcon"
                             IconSource="/Assets/cove.ico"
-                            ToolTipText="Cove">
+                            ToolTipText="Cove"
+                            TrayLeftMouseUp="OnTrayClick"
+                            TrayLeftMouseDoubleClick="OnTrayClick">
                 <tb:TaskbarIcon.ContextMenu>
                     <ContextMenu>
                         <!-- Greyed out until the Settings window exists (S-08). -->

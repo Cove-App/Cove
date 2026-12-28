@@ -18,9 +18,7 @@ using Microsoft.Win32;
 using Serilog;
 using Wpf.Ui.Appearance;
 #if DEBUG
-using System.Windows.Input;
 using Cove.SystemModules.Media;
-using Cove.UI.DevTools;
 using Cove.UI.Kit.Gallery;
 #endif
 
@@ -43,12 +41,16 @@ public partial class App : Application
     // The files selected in the Explorer window in front, which the Files panel opens with (F-06).
     private readonly CurrentFileSource _fileSource = new();
 
+    // Which module each panel belongs to, by id. A panel that isn't here is always on.
+    private readonly Dictionary<string, string> _moduleOfPanel = new(StringComparer.Ordinal);
+
     // Fields, not locals: both must live as long as the app. If the guard were garbage-collected,
     // its mutex would close and the next launch would wrongly think it was the first copy.
     private SingleInstanceGuard? _singleInstance;
     private TaskbarIcon? _trayIcon;
     private PillWindow? _pill;
     private PillController? _pillController;
+    private FilesPanel? _filesPanel;
     private EventBus? _bus;
     private AlertQueue? _alertQueue;
     private RunningJobs? _runningJobs;
@@ -57,9 +59,6 @@ public partial class App : Application
     private Win32HotKeyRegistrar? _hotKeys;
     private ShortcutService? _shortcuts;
     private bool _quitting;
-#if DEBUG
-    private DebugHotKey? _kitPanelShortcut;
-#endif
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -69,6 +68,7 @@ public partial class App : Application
         if (!_singleInstance.IsFirstInstance)
         {
             // Cove is already running: ask that copy to open the Menu, then quit without showing anything.
+            FocusPermission.PassOn();
             _singleInstance.SignalFirstInstance();
             Shutdown();
             return;
@@ -96,14 +96,16 @@ public partial class App : Application
         // never a main window; the next real window (such as Settings) becomes MainWindow instead.
         MainWindow = null;
 
-        // Every event handler runs on the UI thread. The bus and the modules come before the pill's
-        // controller, which needs the modules' panels.
+        // Every event handler runs on the UI thread.
         var uiThread = new DispatcherSynchronizationContext(Dispatcher);
         _bus = new EventBus(uiThread);
-        var modules = CreateModules(_bus);
-        _pillController = new PillController(_pill, CreatePanels(modules));
 
-        // The alert queue turns events that carry a message into alerts on the pill.
+        // The modules, with the panels they add to the pill. None is on until StartModules, below.
+        _settings = new JsonSettingsStore(JsonSettingsStore.DefaultFilePath, _bus);
+        _modules = new ModuleLoader(CreateModules(_bus), _settings, _bus);
+        _pillController = new PillController(_pill, CreatePanels(_modules), IsOn);
+
+        // Turns events that carry a message into alerts on the pill.
         _alertQueue = new AlertQueue(_bus, _pillController, uiThread);
 
         // The file engine. After the alert queue, which has to hear first that a job ended (RunningJobs).
@@ -114,21 +116,16 @@ public partial class App : Application
 
         // Modules start from their saved on/off switches, once the pill and the alert queue can
         // take their events. One that fails is switched off and logged; the rest carry on (C-03).
-        _settings = new JsonSettingsStore(JsonSettingsStore.DefaultFilePath, _bus);
-        _modules = new ModuleLoader(modules, _settings, _bus);
         StartModules(_modules);
 
         // Global shortcuts, with the user's own keys if they changed them. If another app already has
         // the keys, the service shows an alert.
         _hotKeys = new Win32HotKeyRegistrar();
         _shortcuts = new ShortcutService(_hotKeys, _settings, _bus);
+        _shortcuts.Register("menu", DefaultShortcuts.Menu, ToggleMenu);
         _shortcuts.Register("files", DefaultShortcuts.Files, () => TogglePanel(FilesPanel.PanelId, _fileSource.GetCurrentFiles));
 #if DEBUG
         AddTestAlertsMenuItem();
-
-        // Opens the UI kit's panel, for teammates to copy from.
-        _kitPanelShortcut = new DebugHotKey(
-            ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, Key.P, () => TogglePanel(KitPanel.PanelId));
 
         // Debug only, like the media module itself (CreateModules).
         _shortcuts.Register("media", DefaultShortcuts.Media, () => TogglePanel(NowPlayingPanel.PanelId));
@@ -152,9 +149,6 @@ public partial class App : Application
 
         _shortcuts?.Dispose();
         _hotKeys?.Dispose();
-#if DEBUG
-        _kitPanelShortcut?.Dispose();
-#endif
 
         // Stop alerts first, then close an open panel, so its module hears OnClosed.
         _alertQueue?.Dispose();
@@ -173,10 +167,19 @@ public partial class App : Application
         base.OnExit(e);
     }
 
+    // The second click of a double-click closes the Menu, as any click outside it does, so a double-click
+    // opens it again.
+    private void OnTrayClick(object sender, RoutedEventArgs e) => ShowMenu();
+
+    // A click on the tray icon, or starting Cove a second time, opens the Menu. Neither closes it.
+    // Explorer isn't read: after a tray click it's no longer in front, and when Cove was started from
+    // Explorer, the selected file is Cove itself.
     private void ShowMenu()
     {
-        // TODO(C-12): open the Cove key Menu. Until then, the log line shows the request arrived.
-        Log.Information("Menu requested by a second launch");
+        if (_pillController?.State != PillState.Menu)
+        {
+            OpenMenu(selection: null);
+        }
     }
 
     // Every module Cove runs. Now Playing is in Debug builds only until its song alerts are
@@ -274,17 +277,32 @@ public partial class App : Application
         Dispatcher.InvokeAsync(() => ApplicationThemeManager.ApplySystemTheme());
     }
 
-    // TODO(C-12): add the panels of switched-on modules, following them as modules turn on and off.
-    private IPanel[] CreatePanels(IModule[] modules)
+    // Every panel, also of modules that are off (IsOn). The Files panel is part of Cove.UI, which the Files
+    // module can't reference (CLAUDE.md 8.1), so it's added for that module here.
+    private List<IPanel> CreatePanels(ModuleLoader modules)
     {
         // F-07: the drop zone follows the clipboard live, only while it shows.
-        var files = new FilesPanel(RunJobs, CanDo, ExpandDrop, CopiedFiles.Watch);
+        _filesPanel = new FilesPanel(RunJobs, CanDo, ExpandDrop, CopiedFiles.Watch);
+        _moduleOfPanel[_filesPanel.Id] = FilesModule.ModuleId;
+        var panels = new List<IPanel> { _filesPanel };
+        foreach (var module in modules.Modules)
+        {
+            foreach (var panel in module.Panels)
+            {
+                _moduleOfPanel.TryAdd(panel.Id, module.Id);
+                panels.Add(panel);
+            }
+        }
+
 #if DEBUG
-        return [files, new KitPanel(), .. modules.SelectMany(module => module.Panels)];
-#else
-        return [files];
+        // The UI kit's panel, for teammates to copy from: K in the Menu.
+        panels.Add(new KitPanel());
 #endif
+        return panels;
     }
+
+    private bool IsOn(IPanel panel) =>
+        !_moduleOfPanel.TryGetValue(panel.Id, out var moduleId) || _modules?.GetState(moduleId) == ModuleState.On;
 
     // The panel shrinks into the progress pill: started first, progress is ready to take its place.
     private void RunJobs(IReadOnlyList<Job> jobs)
@@ -296,6 +314,26 @@ public partial class App : Application
     // F-08: a dropped folder adds its files. The setting is read at each drop, so a change applies at once.
     private IReadOnlyList<string> ExpandDrop(IReadOnlyList<string> paths) =>
         DroppedFiles.Expand(paths, _settings?.Get<FilesSettings>(FilesSettings.SectionId).IncludeSubfolders ?? false);
+
+    // Ctrl+Alt+Space: opens the Menu, also in place of an open panel, or closes it.
+    private void ToggleMenu()
+    {
+        if (_pillController?.State == PillState.Menu)
+        {
+            _pillController.CloseMenu();
+        }
+        else
+        {
+            OpenMenu(_fileSource);
+        }
+    }
+
+    // What Files opens with is read first: afterwards its open list is gone, and Explorer is no longer in front.
+    private void OpenMenu(IFileSource? selection) =>
+        _pillController?.OpenMenu(new Dictionary<string, object?>
+        {
+            [FilesPanel.PanelId] = _filesPanel?.FilesForMenu(selection),
+        });
 
     // What a panel's shortcut does: opens it, or closes whatever panel is open. The parameter is read
     // before the panel opens, because then Explorer is no longer in front.
@@ -310,6 +348,11 @@ public partial class App : Application
         {
             _pillController.ClosePanel();
         }
+        else if (_pillController.State == PillState.Menu)
+        {
+            // The same as its tile: the Menu has the files that were read before it opened.
+            _pillController.ChooseFromMenu(panelId);
+        }
         else
         {
             _pillController.OpenPanel(panelId, readParameter?.Invoke());
@@ -317,7 +360,7 @@ public partial class App : Application
     }
 
 #if DEBUG
-    // TODO(C-12): remove the test alerts once real modules and the Menu show the pill. The delay
+    // TODO(C-15): remove the test alerts once Peek (C-13) and the final motion are in. The delay
     // leaves time to click into another app first, to check that alerts don't take focus when they
     // appear (clicking the tray menu itself always does).
     private const string TestSource = "debug";
