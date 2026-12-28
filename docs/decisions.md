@@ -2,6 +2,8 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-27 — Screenshots show a "Screenshot saved" alert, without a button until Copy text is built, even though Windows may show its own popup — David (System modules)
+- 2026-12-27 — A download alert only offers what Cove can do; for now that's Convert on HEIC photos — David (System modules)
 - 2026-12-27 — The song-change alert has one button, Next, not card S-06's Pause and Next, because the pill shows at most one — David (System modules)
 - 2026-12-27 — The song-change alert shows for the normal 4 s, not card S-06's 3 s — David (System modules)
 - 2026-12-27 — A switched-off module has no tile in the Menu and its panel doesn't open; grey only means "not built yet" — Qadeer (Lead)

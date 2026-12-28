@@ -4,7 +4,8 @@ namespace Cove.UI.Files;
 
 /// <summary>
 /// The Files panel (SPEC.md §9): convert, compress, upload or copy text from files. Open it with a
-/// list of full paths to load those files, or with nothing to start empty.
+/// list of full paths to load those files, a <see cref="FilesPanelRequest"/> to also pick the action,
+/// or nothing to start empty.
 /// </summary>
 /// <param name="run">Starts the jobs the user asked for and closes the panel, as <see cref="RunningJobs"/> takes over.</param>
 /// <param name="canDo">Whether the file engine can do an action with a kind of file yet; the rest is greyed out.</param>
@@ -58,6 +59,12 @@ public sealed class FilesPanel(
         if (parameter is IReadOnlyList<string> paths)
         {
             _open?.AddFilesCommand.Execute(paths);
+        }
+        else if (parameter is FilesPanelRequest request)
+        {
+            // The files first, so choosing the action goes straight to its options.
+            _open?.AddFilesCommand.Execute(request.Paths);
+            _open?.ChooseActionCommand.Execute(request.Action);
         }
     }
 

@@ -16,7 +16,10 @@ namespace Cove.Files;
 /// close together into "3 files downloaded" (card C-11).
 /// </para>
 /// <para>
-/// Screenshots publish straight away, with no alert: Windows' Snipping Tool already shows one.
+/// Screenshots alert too (card S-07), although Windows' Snipping Tool may show its own popup.
+/// </para>
+/// <para>
+/// A download's alert offers an action only when Cove can do it. For now that's Convert, on HEIC photos.
 /// </para>
 /// </remarks>
 public sealed class FilesModule : IModule
@@ -27,14 +30,20 @@ public sealed class FilesModule : IModule
     private readonly IEventBus _bus;
     private readonly Func<(string Downloads, string Screenshots)> _findFolders;
     private readonly Func<string, FileArrivalKind, IArrivalSource?> _watch;
+    private readonly Action<string>? _convert;
     private readonly object _lock = new();
     private IArrivalSource? _downloads;
     private IArrivalSource? _screenshots;
     private bool _on;
 
     /// <summary>Creates the module, watching the user's real Downloads and Screenshots folders.</summary>
-    public FilesModule(IEventBus bus)
-        : this(bus, () => (KnownFolders.FindDownloads(), KnownFolders.FindScreenshots()), WatchIfItExists)
+    /// <param name="bus">Where file arrivals are published.</param>
+    /// <param name="convert">
+    /// Opens the Files panel to convert a file, given its full path. Runs on the UI thread. Left out,
+    /// alerts have no Convert button.
+    /// </param>
+    public FilesModule(IEventBus bus, Action<string>? convert = null)
+        : this(bus, () => (KnownFolders.FindDownloads(), KnownFolders.FindScreenshots()), WatchIfItExists, convert)
     {
     }
 
@@ -44,10 +53,12 @@ public sealed class FilesModule : IModule
     /// <param name="bus">Where file arrivals are published.</param>
     /// <param name="findFolders">Finds the Downloads and Screenshots folders, each time the module is turned on.</param>
     /// <param name="watch">Starts watching a folder, or returns null if it can't be watched.</param>
+    /// <param name="convert">Opens the Files panel to convert a file; left out, there's no Convert button.</param>
     public FilesModule(
         IEventBus bus,
         Func<(string Downloads, string Screenshots)> findFolders,
-        Func<string, FileArrivalKind, IArrivalSource?> watch)
+        Func<string, FileArrivalKind, IArrivalSource?> watch,
+        Action<string>? convert = null)
     {
         ArgumentNullException.ThrowIfNull(bus);
         ArgumentNullException.ThrowIfNull(findFolders);
@@ -55,6 +66,7 @@ public sealed class FilesModule : IModule
         _bus = bus;
         _findFolders = findFolders;
         _watch = watch;
+        _convert = convert;
     }
 
     /// <inheritdoc />
@@ -161,8 +173,7 @@ public sealed class FilesModule : IModule
         Publish(path, FileArrivalKind.Download, AlertPriority.DownloadFinished, $"{Path.GetFileName(path)} downloaded");
     }
 
-    // No alert: Windows' Snipping Tool already shows one. TODO(S-16): a per-event setting
-    // (Alert / Peek only / Off), off by default.
+    // TODO(F-14): a "Copy text" button. TODO(S-16): a per-event setting (Alert / Peek only / Off).
     private void OnScreenshotArrived(object? sender, string path)
     {
         lock (_lock)
@@ -173,15 +184,39 @@ public sealed class FilesModule : IModule
             }
         }
 
-        Publish(path, FileArrivalKind.Screenshot, AlertPriority.ScreenshotSaved, message: null);
+        Publish(path, FileArrivalKind.Screenshot, AlertPriority.ScreenshotSaved, "Screenshot saved");
     }
 
-    private void Publish(string path, FileArrivalKind kind, AlertPriority priority, string? message)
+    // The alert's button for a download, or none if Cove can't do anything with that type yet.
+    // TODO(F-19): Convert to PDF for documents. TODO(F-11): Compress for videos over 25 MB.
+    private IReadOnlyList<CoveAction> ActionsFor(string path, FileArrivalKind kind)
+    {
+        if (kind != FileArrivalKind.Download
+            || _convert is not { } convert
+            || !Path.GetExtension(path).Equals(".heic", StringComparison.OrdinalIgnoreCase))
+        {
+            return [];
+        }
+
+        return
+        [
+            new CoveAction("Convert", () =>
+            {
+                convert(path);
+                return Task.CompletedTask;
+            }),
+        ];
+    }
+
+    private void Publish(string path, FileArrivalKind kind, AlertPriority priority, string message)
     {
         // Kind and extension only: file names stay out of logs below Debug (CLAUDE.md 10.3).
         // This line is what the card's done-when check looks for.
         Log.Information("{Kind} arrived ({Extension})", kind, Path.GetExtension(path));
         Log.Debug("{Kind} arrived: {Path}", kind, path);
-        _bus.Publish(new CoveEvent(CoveEventTypes.FileArrived, ModuleId, priority, message, new FileArrival(path, kind)));
+        _bus.Publish(new CoveEvent(CoveEventTypes.FileArrived, ModuleId, priority, message, new FileArrival(path, kind))
+        {
+            Actions = ActionsFor(path, kind),
+        });
     }
 }
