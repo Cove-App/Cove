@@ -23,6 +23,10 @@ namespace Cove.UI.Pill;
 /// instead. Clicking back into it makes the app the user came from the one that gets focus back.
 /// </para>
 /// <para>
+/// "/" turns the Menu into the command bar, and Esc turns it back (Lead, 2026-12-28). It's still the Menu:
+/// it closes in the same ways, and when a command has worked.
+/// </para>
+/// <para>
 /// Progress stays until the work ends, and gives way to everything else: an alert, the Menu or a panel
 /// shows in its place, and progress comes back afterwards.
 /// </para>
@@ -35,10 +39,14 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
 {
     private readonly IPillView _view;
     private readonly Func<IPanel, bool> _isOn;
+    private readonly Func<CommandBarViewModel>? _createCommandBar;
     private readonly ILogger? _logger;
     private readonly Dictionary<string, IPanel> _panels = new(StringComparer.Ordinal);
 
     private IPanel? _openPanel;
+
+    // Set while the Menu is showing it in place of its tiles.
+    private CommandBarViewModel? _commandBar;
 
     // What panels open with if they're chosen in the Menu, by panel id.
     private IReadOnlyDictionary<string, object?>? _menuParameters;
@@ -57,18 +65,25 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
     /// Whether a panel's module is on. Asked each time the Menu or a panel opens, so it follows the
     /// switches in Settings. Left out, every panel is on.
     /// </param>
+    /// <param name="createCommandBar">Makes the command bar, each time "/" is chosen. Left out, "/" does nothing.</param>
     /// <param name="logger">Where panel failures are logged. Leave it out to use Cove's log; tests pass their own.</param>
-    public PillController(IPillView view, IEnumerable<IPanel> panels, Func<IPanel, bool>? isOn = null, ILogger? logger = null)
+    public PillController(
+        IPillView view,
+        IEnumerable<IPanel> panels,
+        Func<IPanel, bool>? isOn = null,
+        Func<CommandBarViewModel>? createCommandBar = null,
+        ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(panels);
         _view = view;
         _isOn = isOn ?? (_ => true);
+        _createCommandBar = createCommandBar;
         _logger = logger;
         Register(panels);
 
         // Esc only reaches the pill when the panel didn't use it to step back.
-        _view.EscapePressed += (_, _) => Close(returnFocus: true);
+        _view.EscapePressed += (_, _) => OnEscapePressed();
         _view.CloseRequested += (_, _) => Close(returnFocus: true);
         _view.ClickedOutside += (_, _) => OnClickedOutside();
         _view.ClickedWhileUnfocused += (_, _) => OnClickedWhileUnfocused();
@@ -174,8 +189,8 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
     }
 
     /// <summary>
-    /// Opens a panel as its tile in the Menu does, with what <see cref="OpenMenu"/> was given for it.
-    /// Does nothing if the Menu isn't open.
+    /// Opens a panel as its tile in the Menu does, with what <see cref="OpenMenu"/> was given for it; also
+    /// from the command bar. Does nothing if the Menu isn't open.
     /// </summary>
     public void ChooseFromMenu(string panelId)
     {
@@ -189,6 +204,12 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
             // The Settings window takes focus, so it isn't given back.
             Close(returnFocus: false);
             SettingsRequested?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
+        if (panelId == MenuTiles.CommandBarId)
+        {
+            OpenCommandBar();
             return;
         }
 
@@ -315,6 +336,41 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
         }
     }
 
+    // One level at a time: from the command bar back to the Menu's tiles, and from there it closes.
+    private void OnEscapePressed()
+    {
+        if (_commandBar is null)
+        {
+            Close(returnFocus: true);
+        }
+        else
+        {
+            OpenMenu(_menuParameters);
+        }
+    }
+
+    private void OpenCommandBar()
+    {
+        if (_createCommandBar is null)
+        {
+            return;
+        }
+
+        _commandBar = _createCommandBar();
+        _commandBar.Succeeded += OnCommandSucceeded;
+        _view.ShowCommandBar(_commandBar);
+    }
+
+    // The command may have opened a panel, or the user may have moved on while it ran. Then the bar is
+    // already gone, and what's open now stays.
+    private void OnCommandSucceeded(object? sender, EventArgs e)
+    {
+        if (_commandBar is not null && ReferenceEquals(sender, _commandBar))
+        {
+            Close(returnFocus: true);
+        }
+    }
+
     private void OnClickedOutside()
     {
         if (State == PillState.Menu || (_openPanel is { } panel && ShouldCloseOnOutsideClick(panel)))
@@ -372,9 +428,11 @@ public sealed class PillController : IPanelHost, IAlertDisplay, IProgressDisplay
         EndPanel(returnFocus);
     }
 
-    // Tells the open panel, if there is one, that it's over. The pill's state is up to the caller.
+    // Tells the open panel, if there is one, that it's over, and lets the command bar go. The pill's state
+    // is up to the caller.
     private void LeaveOpenPanel()
     {
+        _commandBar = null;
         if (_openPanel is { } panel)
         {
             _openPanel = null;

@@ -1,0 +1,169 @@
+<!-- The command bar (SPEC.md §12): "/" and a text field, with rows, near misses or a problem below it. -->
+<UserControl x:Class="Cove.UI.Menu.CommandBarView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:kit="clr-namespace:Cove.UI.Kit"
+             xmlns:menu="clr-namespace:Cove.UI.Menu"
+             Focusable="False"
+             KeyboardNavigation.TabNavigation="Cycle"
+             AutomationProperties.Name="Command bar">
+  <UserControl.Resources>
+    <DataTemplate x:Key="RecentRow" DataType="{x:Type menu:CommandBarRow}">
+      <Grid Height="{StaticResource ListRowHeight}" Margin="{StaticResource CommandRowPadding}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <kit:DecorativeGlyph Style="{StaticResource CommandRowIconStyle}"
+                             FontSize="{StaticResource CommandRecentIconSize}"
+                             Text="{Binding Glyph}" />
+        <TextBlock Grid.Column="1"
+                   Style="{StaticResource BodyTextStyle}"
+                   VerticalAlignment="Center"
+                   Text="{Binding Text}" />
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate x:Key="SuggestionRow" DataType="{x:Type menu:CommandBarRow}">
+      <Grid Height="{StaticResource ListRowHeightLarge}" Margin="{StaticResource CommandRowPadding}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <kit:DecorativeGlyph Style="{StaticResource CommandRowIconStyle}" Text="{Binding Glyph}" />
+        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+          <!-- On one line: a line break between the parts would show as a space. -->
+          <TextBlock Style="{StaticResource BodyTextStyle}"><Run Text="{Binding Typed, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="{Binding Rest, Mode=OneWay}" /><Run Text="{Binding Hint, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></TextBlock>
+          <TextBlock Text="{Binding Description}">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryTextStyle}">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Description}" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+        </StackPanel>
+      </Grid>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <StackPanel>
+    <DockPanel Height="{StaticResource CommandFieldRowHeight}" Margin="{StaticResource CommandFieldRowMargin}">
+      <Border Style="{StaticResource CommandSlashStyle}">
+        <kit:DecorativeGlyph Style="{StaticResource CommandSlashTextStyle}" Text="/" />
+      </Border>
+      <!-- The length only keeps a long text, pasted by accident, from slowing down the search. -->
+      <ui:TextBox x:Name="Field"
+                  Style="{StaticResource CommandFieldStyle}"
+                  Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                  MaxLength="200"
+                  PlaceholderText="Type a command"
+                  AutomationProperties.Name="Command"
+                  PreviewKeyDown="OnFieldKeyDown"
+                  PreviewTextInput="OnFieldTextInput" />
+    </DockPanel>
+
+    <Border Margin="{StaticResource CommandDividerMargin}">
+      <Border.Style>
+        <Style TargetType="Border" BasedOn="{StaticResource DividerStyle}">
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding Body}" Value="{x:Static menu:CommandBarBody.None}">
+              <Setter Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </Border.Style>
+    </Border>
+
+    <TextBlock Text="Recent" Margin="{StaticResource CommandRecentTitleMargin}">
+      <TextBlock.Style>
+        <Style TargetType="TextBlock" BasedOn="{StaticResource SecondaryTextStyle}">
+          <Setter Property="Visibility" Value="Collapsed" />
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding Body}" Value="{x:Static menu:CommandBarBody.Recent}">
+              <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </TextBlock.Style>
+    </TextBlock>
+
+    <!-- Focus stays in the field; Up and Down move the selection, and a click runs a row. -->
+    <ListBox x:Name="RowList"
+             ItemsSource="{Binding Rows}"
+             SelectedItem="{Binding SelectedRow, Mode=OneWay}"
+             MouseLeftButtonUp="OnRowListClick">
+      <ListBox.Style>
+        <Style TargetType="ListBox" BasedOn="{StaticResource CommandListStyle}">
+          <Setter Property="ItemTemplate" Value="{StaticResource SuggestionRow}" />
+          <Setter Property="AutomationProperties.Name" Value="Suggestions" />
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding Body}" Value="{x:Static menu:CommandBarBody.Recent}">
+              <Setter Property="ItemTemplate" Value="{StaticResource RecentRow}" />
+              <Setter Property="AutomationProperties.Name" Value="Recent" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </ListBox.Style>
+    </ListBox>
+
+    <StackPanel Margin="{StaticResource CommandMessageMargin}">
+      <StackPanel.Style>
+        <Style TargetType="StackPanel">
+          <Setter Property="Visibility" Value="Collapsed" />
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding Body}" Value="{x:Static menu:CommandBarBody.NotFound}">
+              <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </StackPanel.Style>
+      <TextBlock Style="{StaticResource BodyTextStyle}" FontWeight="SemiBold" Text="No command found" />
+      <StackPanel>
+        <StackPanel.Style>
+          <Style TargetType="StackPanel">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding Closest.Count}" Value="0">
+                <Setter Property="Visibility" Value="Collapsed" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </StackPanel.Style>
+        <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="Did you mean one of these?" />
+        <ItemsControl ItemsSource="{Binding Closest}" Focusable="False" Margin="{StaticResource CommandClosestMargin}">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <WrapPanel />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <ui:Button Style="{StaticResource StandardButtonSmallStyle}"
+                         Margin="{StaticResource CommandClosestButtonMargin}"
+                         Content="{Binding}"
+                         Command="{Binding DataContext.RunTextCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                         CommandParameter="{Binding}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </StackPanel>
+
+    <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" Margin="{StaticResource CommandMessageMargin}">
+      <TextBlock.Style>
+        <Style TargetType="TextBlock" BasedOn="{StaticResource BodyTextStyle}">
+          <Setter Property="Visibility" Value="Collapsed" />
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding Body}" Value="{x:Static menu:CommandBarBody.Problem}">
+              <Setter Property="Visibility" Value="Visible" />
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </TextBlock.Style>
+    </TextBlock>
+  </StackPanel>
+</UserControl>

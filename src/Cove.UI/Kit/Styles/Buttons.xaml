@@ -1,6 +1,7 @@
 <!--
   Buttons for panels:
     StandardButtonStyle, MainButtonStyle   for ui:Button; one main (accent) button per panel
+    StandardButtonSmallStyle               for ui:Button; a short choice, "Did you mean ..."
     LinkButtonStyle                        for Button; "Add files"
     LinkButtonSmallStyle                   for Button; inside a drop zone, "Browse"
     kit:IconButton                         plain by default, or IconButtonFilledStyle / IconButtonSmallStyle
@@ -19,6 +20,12 @@
   <Style x:Key="StandardButtonStyle" TargetType="ui:Button" BasedOn="{StaticResource DefaultUiButtonStyle}">
     <Setter Property="Height" Value="{StaticResource ButtonHeight}" />
     <Setter Property="Padding" Value="{StaticResource StandardButtonPadding}" />
+  </Style>
+
+  <Style x:Key="StandardButtonSmallStyle" TargetType="ui:Button" BasedOn="{StaticResource StandardButtonStyle}">
+    <Setter Property="Height" Value="{StaticResource ButtonSmallHeight}" />
+    <Setter Property="Padding" Value="{StaticResource StandardButtonSmallPadding}" />
+    <Setter Property="FontSize" Value="{StaticResource SecondaryFontSize}" />
   </Style>
 
   <Style x:Key="MainButtonStyle" TargetType="ui:Button" BasedOn="{StaticResource StandardButtonStyle}">
