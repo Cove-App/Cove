@@ -115,6 +115,24 @@ public sealed class AlertQueue : IDisposable
         _waiting.Clear();
     }
 
+    /// <summary>
+    /// Takes back the waiting and showing alerts a module published, for when it's switched off (card S-08).
+    /// </summary>
+    /// <param name="source">The module's id, as in <see cref="CoveEvent.Source"/>.</param>
+    public void RemoveFrom(string source)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _waiting.RemoveAll(pending => pending.Alert.Source == source);
+        if (_current?.Alert.Source == source)
+        {
+            ShowNext();
+        }
+    }
+
     // Runs on the UI thread (the bus delivers there).
     private void OnEvent(CoveEvent coveEvent)
     {
