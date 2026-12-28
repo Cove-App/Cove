@@ -15,6 +15,8 @@ using Wpf.Ui.Appearance;
 #if DEBUG
 using System.Windows.Input;
 using Cove.App.Fakes;
+using Cove.SystemModules.Media;
+using Cove.SystemModules.Shortcuts;
 using Cove.UI.DevTools;
 using Cove.UI.Files;
 using Cove.UI.Kit.Gallery;
@@ -47,6 +49,8 @@ public partial class App : Application
 #if DEBUG
     private DebugHotKey? _kitPanelShortcut;
     private DebugHotKey? _filesPanelShortcut;
+    private Win32HotKeyRegistrar? _hotKeys;
+    private ShortcutService? _shortcuts;
 #endif
 
     protected override void OnStartup(StartupEventArgs e)
@@ -83,18 +87,21 @@ public partial class App : Application
         // background on every theme change, which paints the pill's see-through corners. The pill is
         // never a main window; the next real window (such as Settings) becomes MainWindow instead.
         MainWindow = null;
-        _pillController = new PillController(_pill, CreatePanels());
 
-        // Every event handler runs on the UI thread; the alert queue turns events that carry a
-        // message into alerts on the pill.
+        // Every event handler runs on the UI thread. The bus and the modules come before the pill's
+        // controller, which needs the modules' panels.
         var uiThread = new DispatcherSynchronizationContext(Dispatcher);
         _bus = new EventBus(uiThread);
+        var modules = CreateModules(_bus);
+        _pillController = new PillController(_pill, CreatePanels(modules));
+
+        // The alert queue turns events that carry a message into alerts on the pill.
         _alertQueue = new AlertQueue(_bus, _pillController, uiThread);
 
         // Modules start from their saved on/off switches, once the pill and the alert queue can
         // take their events. One that fails is switched off and logged; the rest carry on (C-03).
         _settings = new JsonSettingsStore(JsonSettingsStore.DefaultFilePath, _bus);
-        _modules = new ModuleLoader(CreateModules(_bus), _settings, _bus);
+        _modules = new ModuleLoader(modules, _settings, _bus);
         StartModules(_modules);
 #if DEBUG
         AddTestAlertsMenuItem();
@@ -102,6 +109,11 @@ public partial class App : Application
             ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, Key.P, () => TogglePanel(KitPanel.PanelId));
         _filesPanelShortcut = new DebugHotKey(
             ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Shift, Key.D, () => TogglePanel(FilesPanel.PanelId, SampleFiles.All));
+
+        // TODO(C-12): register every default shortcut, in all builds. For now only Now Playing (S-05).
+        _hotKeys = new Win32HotKeyRegistrar();
+        _shortcuts = new ShortcutService(_hotKeys, _settings, _bus);
+        _shortcuts.Register("media", DefaultShortcuts.Media, () => TogglePanel(NowPlayingPanel.PanelId));
 #endif
 
         // The guard raises this on a thread-pool thread, so hop to the UI thread before doing anything.
@@ -123,6 +135,8 @@ public partial class App : Application
 #if DEBUG
         _kitPanelShortcut?.Dispose();
         _filesPanelShortcut?.Dispose();
+        _shortcuts?.Dispose();
+        _hotKeys?.Dispose();
 #endif
 
         // Stop alerts first, then close an open panel, so its module hears OnClosed.
@@ -147,8 +161,16 @@ public partial class App : Application
         Log.Information("Menu requested by a second launch");
     }
 
-    // Every module Cove runs. Now Playing (S-01) joins with its song alerts in S-06.
-    private static IModule[] CreateModules(IEventBus bus) => [new FilesModule(bus), new QuietModule(bus)];
+    // Every module Cove runs. Now Playing is in Debug builds only until its song alerts are
+    // finished (S-06).
+    private static IModule[] CreateModules(IEventBus bus) =>
+    [
+        new FilesModule(bus),
+        new QuietModule(bus),
+#if DEBUG
+        new MediaModule(bus),
+#endif
+    ];
 
     // async void: called once from OnStartup, so everything in it is caught and logged (CLAUDE.md 10.2).
     private static async void StartModules(ModuleLoader modules)
@@ -205,10 +227,15 @@ public partial class App : Application
 
     // TODO(C-12): add the panels of switched-on modules, following them as modules turn on and off.
     // TODO(C-10): the Files panel in every build, once it runs real jobs.
-    private IPanel[] CreatePanels()
+    private IPanel[] CreatePanels(IModule[] modules)
     {
 #if DEBUG
-        return [new FilesPanel(DescribeJobs, SampleFiles.ReadSize), new KitPanel()];
+        return
+        [
+            new FilesPanel(DescribeJobs, SampleFiles.ReadSize),
+            new KitPanel(),
+            .. modules.SelectMany(module => module.Panels),
+        ];
 #else
         return [];
 #endif
