@@ -58,6 +58,7 @@ public sealed partial class PillWindow : Window, IPillView
     private readonly Style _alertSurfaceStyle;
     private readonly Style _progressSurfaceStyle;
     private readonly Style _menuSurfaceStyle;
+    private readonly Style _commandBarSurfaceStyle;
     private readonly Style _panelSurfaceStyle;
     private readonly Style _alertTextStyle;
     private readonly Style _iconStyle;
@@ -85,6 +86,7 @@ public sealed partial class PillWindow : Window, IPillView
         _alertSurfaceStyle = (Style)FindResource("PillAlertSurfaceStyle");
         _progressSurfaceStyle = (Style)FindResource("PillProgressSurfaceStyle");
         _menuSurfaceStyle = (Style)FindResource("PillMenuSurfaceStyle");
+        _commandBarSurfaceStyle = (Style)FindResource("PillCommandBarSurfaceStyle");
         _panelSurfaceStyle = (Style)FindResource("PillPanelSurfaceStyle");
         _alertTextStyle = (Style)FindResource("PillAlertTextStyle");
         _iconStyle = (Style)FindResource("PillIconStyle");
@@ -164,6 +166,13 @@ public sealed partial class PillWindow : Window, IPillView
         var menu = new MenuView(tiles, IsSpaceDown());
         menu.PanelChosen += (_, panelId) => MenuPanelChosen?.Invoke(this, panelId);
         ShowState(PillState.Menu, menu, _menuSurfaceStyle);
+        AutomationProperties.SetName(this, "Cove");
+    }
+
+    /// <inheritdoc />
+    public void ShowCommandBar(CommandBarViewModel commandBar)
+    {
+        ShowState(PillState.Menu, new CommandBarView(commandBar), _commandBarSurfaceStyle);
         AutomationProperties.SetName(this, "Cove");
     }
 

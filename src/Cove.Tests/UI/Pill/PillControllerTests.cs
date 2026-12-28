@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using Cove.Core.Commands;
 using Cove.Core.Contracts;
+using Cove.Tests.Files.Jobs;
 using Cove.UI.Menu;
 using Cove.UI.Pill;
 using Serilog;
@@ -20,6 +22,7 @@ public sealed class PillControllerTests : IDisposable
     private readonly FakePillView _view = new();
     private readonly CapturingSink _logSink = new();
     private readonly Logger _logger;
+    private Action _onCommand = () => { };
 
     public PillControllerTests()
     {
@@ -352,7 +355,7 @@ public sealed class PillControllerTests : IDisposable
         pill.OpenMenu();
 
         Assert.Equal(PillState.Menu, pill.State);
-        Assert.Equal(new[] { "foreground", "menu files settings kit" }, _view.Calls);
+        Assert.Equal(new[] { "foreground", "menu files settings commands kit" }, _view.Calls);
     }
 
     [Fact]
@@ -498,7 +501,7 @@ public sealed class PillControllerTests : IDisposable
     {
         var on = false;
         var files = new FakePanel("files", 'D');
-        var pill = new PillController(_view, [files, new FakePanel("kit", 'K')], panel => panel.Id != "files" || on, _logger);
+        var pill = new PillController(_view, [files, new FakePanel("kit", 'K')], panel => panel.Id != "files" || on, logger: _logger);
 
         pill.OpenPanel("files");
 
@@ -507,7 +510,7 @@ public sealed class PillControllerTests : IDisposable
         Assert.Empty(files.Calls);
 
         pill.OpenMenu();
-        Assert.Equal("menu settings kit", _view.Calls[^1]);
+        Assert.Equal("menu settings commands kit", _view.Calls[^1]);
         pill.ChooseFromMenu("files"); // its shortcut, pressed in the Menu
         Assert.Equal(PillState.Menu, pill.State);
         pill.CloseMenu();
@@ -515,7 +518,7 @@ public sealed class PillControllerTests : IDisposable
         on = true;
         pill.OpenMenu();
 
-        Assert.Equal("menu files settings kit", _view.Calls[^1]);
+        Assert.Equal("menu files settings commands kit", _view.Calls[^1]);
     }
 
     [Fact]
@@ -785,6 +788,110 @@ public sealed class PillControllerTests : IDisposable
         Assert.Equal(PillState.Hidden, pill.State);
     }
 
+    [Fact]
+    public void Slash_TurnsTheMenuIntoTheCommandBar_AndEscGoesBackOneLevelAtATime()
+    {
+        var pill = NewControllerWithCommandBar(new FakePanel("files", 'D'));
+        pill.OpenMenu(new Dictionary<string, object?> { ["files"] = "a.png" });
+
+        _view.ChooseTile(MenuTiles.CommandBarId);
+        Assert.Equal(PillState.Menu, pill.State);
+        Assert.Equal("command bar", _view.Calls[^1]);
+        Assert.False(pill.ShowAlert(Alert("Saved")));
+
+        _view.PressEscape();
+        Assert.Equal(PillState.Menu, pill.State);
+        Assert.Equal("menu files settings commands", _view.Calls[^1]);
+
+        _view.PressEscape();
+        Assert.Equal(PillState.Hidden, pill.State);
+        Assert.Equal($"focus {WordWindow}", _view.Calls[^1]);
+    }
+
+    [Fact]
+    public async Task ACommandThatWorks_ClosesTheBar_AndGivesFocusBack()
+    {
+        var pill = NewControllerWithCommandBar();
+        var closed = 0;
+        pill.PanelClosed += (_, _) => closed++;
+        OpenCommandBar(pill);
+
+        _view.CommandBar!.Text = "go";
+        await _view.CommandBar.RunCommand.ExecuteAsync(null);
+
+        Assert.Equal(PillState.Hidden, pill.State);
+        Assert.Equal($"focus {WordWindow}", _view.Calls[^1]);
+        Assert.Equal(1, closed);
+    }
+
+    [Fact]
+    public async Task ACommandThatOpensAPanel_LeavesItOpen_AndFocusStillGoesBackToTheFirstApp()
+    {
+        var files = new FakePanel("files", 'D');
+        var pill = NewControllerWithCommandBar(files);
+        _onCommand = () => pill.OpenPanel("files", "from the command");
+        OpenCommandBar(pill);
+
+        _view.CommandBar!.Text = "go";
+        await _view.CommandBar.RunCommand.ExecuteAsync(null);
+
+        Assert.Equal(PillState.Panel, pill.State);
+        Assert.Equal("from the command", files.OpenedWith);
+        _view.PressEscape();
+        Assert.Equal(PillState.Hidden, pill.State);
+        Assert.Equal($"focus {WordWindow}", _view.Calls[^1]);
+    }
+
+    [Fact]
+    public async Task ACommandThatFinishesLate_LeavesWhatIsOpenNow()
+    {
+        var pill = NewControllerWithCommandBar();
+        _onCommand = _view.PressEscape; // back to the tiles while it runs
+        OpenCommandBar(pill);
+
+        _view.CommandBar!.Text = "go";
+        await _view.CommandBar.RunCommand.ExecuteAsync(null);
+
+        Assert.Equal(PillState.Menu, pill.State);
+    }
+
+    [Fact]
+    public void TheCommandBar_ClosesLikeTheMenu()
+    {
+        var files = new FakePanel("files", 'D');
+        var pill = NewControllerWithCommandBar(files);
+
+        OpenCommandBar(pill);
+        pill.CloseMenu(); // the Menu's shortcut
+        Assert.Equal(PillState.Hidden, pill.State);
+
+        OpenCommandBar(pill);
+        _view.ClickOutside();
+        Assert.Equal(PillState.Hidden, pill.State);
+        _view.SwitchBetweenOtherApps(WordWindow);
+
+        // A panel's shortcut works too, and Esc in that panel closes it rather than going back to the bar.
+        OpenCommandBar(pill);
+        pill.ChooseFromMenu("files");
+        Assert.Equal("a.png", files.OpenedWith);
+        _view.PressEscape();
+        Assert.Equal(PillState.Hidden, pill.State);
+    }
+
+    private static void OpenCommandBar(PillController pill)
+    {
+        pill.OpenMenu(new Dictionary<string, object?> { ["files"] = "a.png" });
+        pill.ChooseFromMenu(MenuTiles.CommandBarId);
+    }
+
+    // With one command, "go", which does whatever the test puts in _onCommand.
+    private PillController NewControllerWithCommandBar(params IPanel[] panels)
+    {
+        var router = new CommandRouter([new GoCommand(() => _onCommand())]);
+        var history = new CommandHistory(new NoSettings());
+        return new(_view, panels, createCommandBar: () => new CommandBarViewModel(router, history, new RecordingEventBus()), logger: _logger);
+    }
+
     private PillController NewController(params IPanel[] panels) => new(_view, panels, logger: _logger);
 
     /// <summary>
@@ -793,6 +900,8 @@ public sealed class PillControllerTests : IDisposable
     /// </summary>
     private sealed class FakePillView : IPillView
     {
+        public CommandBarViewModel? CommandBar { get; private set; }
+
         private nint _foreground = WordWindow;
 
         public event EventHandler? EscapePressed;
@@ -830,6 +939,13 @@ public sealed class PillControllerTests : IDisposable
         public void ShowMenu(IReadOnlyList<MenuTile> tiles)
         {
             Calls.Add($"menu {string.Join(' ', tiles.Select(tile => tile.PanelId).OfType<string>())}");
+            _foreground = PillHandle;
+        }
+
+        public void ShowCommandBar(CommandBarViewModel commandBar)
+        {
+            Calls.Add("command bar");
+            CommandBar = commandBar;
             _foreground = PillHandle;
         }
 
@@ -879,6 +995,38 @@ public sealed class PillControllerTests : IDisposable
         {
             ClickedWhileUnfocused?.Invoke(this, EventArgs.Empty);
             _foreground = PillHandle;
+        }
+    }
+
+    private sealed class GoCommand(Action run) : ICoveCommand
+    {
+        public string Name => "go";
+
+        public IReadOnlyList<string> Aliases => [];
+
+        public string Description => string.Empty;
+
+        public string ArgumentHint => string.Empty;
+
+        public IReadOnlyList<string> SpokenArguments => [];
+
+        public Task<CommandResult> RunAsync(string arguments, CancellationToken cancellationToken)
+        {
+            run();
+            return Task.FromResult(CommandResult.Ok());
+        }
+    }
+
+    private sealed class NoSettings : ISettingsStore
+    {
+        public T Get<T>(string moduleId) where T : class, new() => new();
+
+        public void Save<T>(string moduleId, T value) where T : class, new()
+        {
+        }
+
+        public void Reset(string moduleId)
+        {
         }
     }
 

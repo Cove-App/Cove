@@ -5,7 +5,9 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Cove.Core.Commands;
 using Cove.Core.Contracts;
+using Cove.Tests.Files.Jobs;
 using Cove.Tests.TestSupport;
 using Cove.UI.Files;
 using Cove.UI.Kit;
@@ -17,8 +19,8 @@ namespace Cove.Tests.UI.Kit;
 
 /// <summary>
 /// Loads the real App.xaml, then every style in the kit, every page of the kit panel, every step of the
-/// Files panel, the Menu and the progress pill. A style with a missing resource still compiles; it only fails when
-/// something first uses it, which would crash a panel as it opens.
+/// Files panel, the Menu, the command bar and the progress pill. A style with a missing resource still compiles;
+/// it only fails when something first uses it, which would crash a panel as it opens.
 /// </summary>
 public sealed class KitStylesTests
 {
@@ -71,6 +73,22 @@ public sealed class KitStylesTests
         Assert.Equal(new Size(360, 64), Loaded.Value.Menu);
     }
 
+    [Fact]
+    public void EveryBodyOfTheCommandBar_IsTheDesignsSize()
+    {
+        // The width and the rows are the design's; it draws no heights for the rest.
+        Assert.Equal(
+            new[]
+            {
+                "None: 380 wide, ",
+                "Recent: 380 wide, Recent + timer 25 (36) + timer 5 (36)",
+                "Suggestions: 380 wide, timer (44) + timer 25 (44) + timer 5 (44)",
+                "NotFound: 380 wide, No command found + Did you mean one of these? + [timer 10]",
+                "Problem: 380 wide, Type a number of minutes",
+            },
+            Loaded.Value.CommandBar);
+    }
+
     // Space opened the Menu and is still held, so it repeats: it presses nothing until it's let go.
     [Fact]
     public void SpaceHeldAsTheMenuOpens_PressesNothing_UntilItIsLetGo()
@@ -93,6 +111,7 @@ public sealed class KitStylesTests
             results.ProgressPill = MeasureProgressPill();
             results.Menu = MeasureMenu();
             PressSpaceInTheMenu(results);
+            ShowCommandBar(results);
         });
         return results;
     }
@@ -186,6 +205,45 @@ public sealed class KitStylesTests
         };
         LayOut(pill);
         return pill.DesiredSize;
+    }
+
+    private static void ShowCommandBar(Results results)
+    {
+        Show(NewBar());
+
+        var bar = NewBar("timer 5", "timer 25");
+        Show(bar);
+        bar.Text = "tim";
+        Show(bar);
+        bar.Text = "tmier 10";
+        Show(bar);
+        bar.RunTextCommand.Execute("timer");
+        Show(bar);
+
+        CommandBarViewModel NewBar(params string[] ranBefore)
+        {
+            var history = new CommandHistory(new MemorySettings());
+            foreach (var text in ranBefore)
+            {
+                history.Add(text);
+            }
+
+            return new CommandBarViewModel(new CommandRouter([new TimerCommand()]), history, new RecordingEventBus());
+        }
+
+        void Show(CommandBarViewModel bar)
+        {
+            var view = new CommandBarView(bar);
+            var pill = new CapsuleBorder { Style = (Style)Application.Current.FindResource("PillCommandBarSurfaceStyle"), Child = view };
+            LayOut(pill);
+
+            var rows = Descendants(view).OfType<ListBoxItem>().Select(row => $"{((CommandBarRow)row.DataContext).Text} ({row.ActualHeight})");
+            var buttons = Descendants(view).OfType<Button>().Select(button => $"[{button.Content}]");
+            var texts = Descendants(view).OfType<TextBlock>()
+                .Where(text => IsShown(text) && text is not DecorativeGlyph && text.DataContext is CommandBarViewModel && text.TemplatedParent is null)
+                .Select(text => text.Text);
+            results.CommandBar.Add($"{bar.Body}: {pill.DesiredSize.Width} wide, {string.Join(" + ", texts.Concat(rows).Concat(buttons))}");
+        }
     }
 
     private static void PressSpaceInTheMenu(Results results)
@@ -284,5 +342,35 @@ public sealed class KitStylesTests
         public Size Menu { get; set; }
 
         public List<string> MenuSpace { get; } = new();
+
+        public List<string> CommandBar { get; } = new();
+    }
+
+    private sealed class TimerCommand : ICoveCommand
+    {
+        public string Name => "timer";
+
+        public IReadOnlyList<string> Aliases => [];
+
+        public string Description => "Start a timer.";
+
+        public string ArgumentHint => "<minutes>";
+
+        public IReadOnlyList<string> SpokenArguments => [];
+
+        public Task<CommandResult> RunAsync(string arguments, CancellationToken cancellationToken) =>
+            Task.FromResult(CommandResult.Fail("Type a number of minutes"));
+    }
+
+    private sealed class MemorySettings : ISettingsStore
+    {
+        private readonly Dictionary<string, object> _sections = new();
+
+        public T Get<T>(string moduleId) where T : class, new() =>
+            _sections.TryGetValue(moduleId, out var value) ? (T)value : new T();
+
+        public void Save<T>(string moduleId, T value) where T : class, new() => _sections[moduleId] = value;
+
+        public void Reset(string moduleId) => _sections.Remove(moduleId);
     }
 }

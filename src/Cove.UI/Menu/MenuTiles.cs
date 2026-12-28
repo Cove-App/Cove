@@ -17,7 +17,9 @@ public static class MenuTiles
     /// <summary>The panel id the "," tile carries. It opens the Settings window, which isn't a panel.</summary>
     public const string SettingsId = "settings";
 
-    // TODO(C-14): "/" starts the command bar.
+    /// <summary>The panel id the "/" tile carries. It turns the Menu into the command bar.</summary>
+    public const string CommandBarId = "commands";
+
     private static readonly (char Letter, string Label, string Glyph)[] Design =
     [
         ('D', "Files", Glyphs.Folder),
@@ -49,8 +51,7 @@ public static class MenuTiles
 
             if (panel is null || isOn(panel))
             {
-                var id = panel?.Id ?? (letter == ',' ? SettingsId : null);
-                tiles.Add(new MenuTile(label, glyph, letter.ToString(), id));
+                tiles.Add(new MenuTile(label, glyph, letter.ToString(), panel?.Id ?? BuiltInId(letter)));
             }
         }
 
@@ -58,4 +59,12 @@ public static class MenuTiles
             panel.Title, Glyphs.OtherPanel, char.ToUpperInvariant(panel.MenuLetter).ToString(), panel.Id)));
         return tiles;
     }
+
+    // What a tile does without a panel; null while there's nothing behind it yet.
+    private static string? BuiltInId(char letter) => letter switch
+    {
+        ',' => SettingsId,
+        '/' => CommandBarId,
+        _ => null,
+    };
 }

@@ -7,9 +7,8 @@
                     xmlns:sys="clr-namespace:System;assembly=mscorlib">
 
   <!-- Pill sizes in DPI-independent pixels, from the design handoff (SPEC.md §5, CLAUDE.md 9.5).
-       Peek and alerts fit their content; the widths given for them are what the design shows. -->
+       Alerts fit their content, up to AlertMaxWidth. -->
   <sys:Double x:Key="PillHeight">36</sys:Double>
-  <sys:Double x:Key="PeekWidth">196</sys:Double>
   <sys:Double x:Key="AlertMaxWidth">360</sys:Double>
   <sys:Double x:Key="MenuWidth">360</sys:Double>
   <sys:Double x:Key="MenuHeight">64</sys:Double>
@@ -43,6 +42,27 @@
   <Thickness x:Key="KeyTipMargin">0,3,4,0</Thickness>
   <Thickness x:Key="KeyTipBorderThickness">1</Thickness>
   <CornerRadius x:Key="KeyTipCornerRadius">3</CornerRadius>
+
+  <!-- The command bar: the Menu turned into a text field (SPEC.md §12, html/11). Its edge has the
+       Menu's radius. -->
+  <sys:Double x:Key="CommandBarWidth">380</sys:Double>
+  <Thickness x:Key="CommandBarPadding">6</Thickness>
+  <sys:Double x:Key="CommandFieldRowHeight">40</sys:Double>
+  <Thickness x:Key="CommandFieldRowMargin">6,0,8,0</Thickness>
+  <sys:Double x:Key="CommandSlashSize">28</sys:Double>
+  <CornerRadius x:Key="CommandSlashRadius">14</CornerRadius>
+  <Thickness x:Key="CommandSlashMargin">0,0,10,0</Thickness>
+  <sys:Double x:Key="CommandFontSize">14</sys:Double>
+  <!-- The divider reaches both edges, across the bar's padding. -->
+  <Thickness x:Key="CommandDividerMargin">-6,2,-6,4</Thickness>
+  <Thickness x:Key="CommandRecentTitleMargin">10,6,10,2</Thickness>
+  <Thickness x:Key="CommandRowPadding">10,0</Thickness>
+  <sys:Double x:Key="CommandRecentIconSize">14</sys:Double>
+  <Thickness x:Key="CommandMessageMargin">10,8</Thickness>
+  <!-- The buttons are 6 px apart, also when they wrap: the 6 px below the last row comes off the
+       space under them. -->
+  <Thickness x:Key="CommandClosestMargin">0,10,0,-6</Thickness>
+  <Thickness x:Key="CommandClosestButtonMargin">0,0,6,6</Thickness>
 
   <!-- A one-line pill's content: 14 px in from the left, 16 px from the right, or 4 px when it
        ends in a button (SPEC.md alert board). -->
@@ -94,6 +114,8 @@
   <!-- Buttons in panels (the handoff's html/ files). Corners use WPF-UI's ControlCornerRadius (4). -->
   <sys:Double x:Key="ButtonHeight">32</sys:Double>
   <Thickness x:Key="StandardButtonPadding">16,0</Thickness>
+  <sys:Double x:Key="ButtonSmallHeight">28</sys:Double>
+  <Thickness x:Key="StandardButtonSmallPadding">10,0</Thickness>
   <Thickness x:Key="LinkButtonPadding">4,0</Thickness>
   <sys:Double x:Key="LinkButtonSmallHeight">24</sys:Double>
   <sys:Double x:Key="IconButtonSize">32</sys:Double>

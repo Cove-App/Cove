@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using Cove.Core.Commands;
 using Cove.Core.Contracts;
 using Cove.Core.Events;
 using Cove.Core.Modules;
@@ -14,6 +15,7 @@ using Cove.SystemModules.Quiet;
 using Cove.SystemModules.Settings;
 using Cove.SystemModules.Shortcuts;
 using Cove.UI.Files;
+using Cove.UI.Menu;
 using Cove.UI.Pill;
 using H.NotifyIcon;
 using Microsoft.Win32;
@@ -44,6 +46,9 @@ public partial class App : Application
 
     // Which module each panel belongs to, by id. A panel that isn't here is always on.
     private readonly Dictionary<string, string> _moduleOfPanel = new(StringComparer.Ordinal);
+
+    // Which module each command belongs to. A command that isn't here is always on.
+    private readonly Dictionary<ICoveCommand, string> _moduleOfCommand = new();
 
     // Fields, not locals: both must live as long as the app. If the guard were garbage-collected,
     // its mutex would close and the next launch would wrongly think it was the first copy.
@@ -102,10 +107,13 @@ public partial class App : Application
         var uiThread = new DispatcherSynchronizationContext(Dispatcher);
         _bus = new EventBus(uiThread);
 
-        // The modules, with the panels they add to the pill. None is on until StartModules, below.
+        // The modules, with the panels and commands they add to the pill. None is on until StartModules, below.
         _settings = new JsonSettingsStore(JsonSettingsStore.DefaultFilePath, _bus);
         _modules = new ModuleLoader(CreateModules(_bus, ConvertDownload), _settings, _bus);
-        _pillController = new PillController(_pill, CreatePanels(_modules), IsOn);
+        var commands = new CommandRouter(CreateCommands(_modules), IsOn);
+        var commandHistory = new CommandHistory(_settings);
+        _pillController = new PillController(
+            _pill, CreatePanels(_modules), IsOn, () => new CommandBarViewModel(commands, commandHistory, _bus));
 
         // Turns events that carry a message into alerts on the pill.
         _alertQueue = new AlertQueue(_bus, _pillController, uiThread);
@@ -324,8 +332,28 @@ public partial class App : Application
         return panels;
     }
 
-    private bool IsOn(IPanel panel) =>
-        !_moduleOfPanel.TryGetValue(panel.Id, out var moduleId) || _modules?.GetState(moduleId) == ModuleState.On;
+    // Every command, also of modules that are off (IsOn). "cancel" is Cove's own, since any module can have jobs.
+    private List<ICoveCommand> CreateCommands(ModuleLoader modules)
+    {
+        var commands = new List<ICoveCommand>();
+        foreach (var module in modules.Modules)
+        {
+            foreach (var command in module.Commands)
+            {
+                _moduleOfCommand.TryAdd(command, module.Id);
+                commands.Add(command);
+            }
+        }
+
+        commands.Add(new CancelJobsCommand(() => _runningJobs?.Cancel() ?? false));
+        return commands;
+    }
+
+    private bool IsOn(IPanel panel) => !_moduleOfPanel.TryGetValue(panel.Id, out var moduleId) || IsOn(moduleId);
+
+    private bool IsOn(ICoveCommand command) => !_moduleOfCommand.TryGetValue(command, out var moduleId) || IsOn(moduleId);
+
+    private bool IsOn(string moduleId) => _modules?.GetState(moduleId) == ModuleState.On;
 
     // The panel shrinks into the progress pill: started first, progress is ready to take its place.
     private void RunJobs(IReadOnlyList<Job> jobs)
@@ -383,9 +411,9 @@ public partial class App : Application
     }
 
 #if DEBUG
-    // TODO(C-15): remove the test alerts once Peek (C-13) and the final motion are in. The delay
-    // leaves time to click into another app first, to check that alerts don't take focus when they
-    // appear (clicking the tray menu itself always does).
+    // TODO(C-15): remove the test alerts once the final motion is in. The delay leaves time to click into
+    // another app first, to check that alerts don't take focus when they appear (clicking the tray menu
+    // itself always does).
     private const string TestSource = "debug";
     private static readonly TimeSpan TestAlertDelay = TimeSpan.FromSeconds(3);
 

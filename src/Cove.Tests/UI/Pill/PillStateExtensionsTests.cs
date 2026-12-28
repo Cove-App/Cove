@@ -4,7 +4,7 @@ namespace Cove.Tests.UI.Pill;
 
 public sealed class PillStateExtensionsTests
 {
-    // CLAUDE.md 9.5: the Menu and panels take focus; alerts, Peek and the progress pill never do.
+    // CLAUDE.md 9.5: the Menu and panels take focus; alerts and the progress pill never do.
     [Theory]
     [InlineData(PillState.Hidden, false)]
     [InlineData(PillState.Alert, false)]
