@@ -48,6 +48,12 @@
   <Thickness x:Key="PanelPadding">12,4,12,12</Thickness>
   <Thickness x:Key="PillBorderThickness">1</Thickness>
 
+  <!-- The progress pill (SPEC.md §9): its text and bar, then a round cancel button. -->
+  <Thickness x:Key="PillProgressPadding">16,0,6,0</Thickness>
+  <Thickness x:Key="PillProgressDetailMargin">8,0,0,0</Thickness>
+  <Thickness x:Key="PillProgressBarMargin">0,6,0,0</Thickness>
+  <Thickness x:Key="PillCancelMargin">8,0,0,0</Thickness>
+
   <!-- Type and icons (SPEC.md §4). Each font falls back to the one Windows 10 has: Segoe UI
        Variable and Segoe Fluent Icons ship with Windows 11 only. -->
   <FontFamily x:Key="PillFontFamily">Segoe UI Variable Text, Segoe UI</FontFamily>

@@ -17,6 +17,19 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      # The video and audio tests need the bundled ffmpeg (F-09). It's cached by the script's contents,
+      # so it downloads once and again only when the pinned version in the script changes.
+      - name: Cache ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: tools/ffmpeg
+          key: ffmpeg-${{ hashFiles('tools/get-ffmpeg.ps1') }}
+
+      # Skips the download when the cached copy is already this version; checks the hash when it downloads.
+      - name: Get ffmpeg
+        shell: powershell
+        run: ./tools/get-ffmpeg.ps1
+
       - name: Restore packages
         run: dotnet restore Cove.sln
 

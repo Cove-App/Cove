@@ -15,7 +15,7 @@ namespace Cove.UI.Files;
 /// Files the action can't work on stay in the list, say why, and are left out of the job. Files are
 /// kept when the user goes back to pick another action.
 /// </remarks>
-public sealed partial class FilesPanelViewModel : ObservableObject
+public sealed partial class FilesPanelViewModel : ObservableObject, IDisposable
 {
     /// <summary>A job's option for the format to convert to, as <see cref="Job.Options"/> documents it.</summary>
     public const string FormatOption = "format";
@@ -23,11 +23,21 @@ public sealed partial class FilesPanelViewModel : ObservableObject
     /// <summary>A job's option for the size to compress under, in MB, as <see cref="Job.Options"/> documents it.</summary>
     public const string TargetMbOption = "targetMb";
 
+    /// <summary>
+    /// How much of a video becomes a GIF, in seconds: what the engine does when a job doesn't say
+    /// (Cove.Files' MediaArguments), since the panel has no way to choose yet. Change both together.
+    /// </summary>
+    public const int GifSeconds = 10;
+
     // The engine aims about 5% under the target, to be sure it fits (CLAUDE.md 11.3).
     private const double ExpectedShareOfTarget = 0.95;
 
     private readonly Action<IReadOnlyList<Job>> _run;
     private readonly Func<string, long?> _readSize;
+    private readonly Func<IReadOnlyList<string>, IReadOnlyList<string>> _expandDrop;
+    private readonly Func<JobKind, FileKind, bool> _canDo;
+    private readonly Func<Action<IReadOnlyList<string>>, IDisposable>? _watchCopiedFiles;
+    private IDisposable? _copiedFilesWatch;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Title))]
@@ -42,13 +52,35 @@ public sealed partial class FilesPanelViewModel : ObservableObject
     [ObservableProperty]
     private string? _problem;
 
+    // Files and folders on the clipboard, offered while the drop zone is showing.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanPaste), nameof(PasteLabel))]
+    [NotifyCanExecuteChangedFor(nameof(PasteCommand))]
+    private IReadOnlyList<string> _copiedFiles = [];
+
     /// <param name="run">Starts the jobs the user asked for: more than one when kinds of files are mixed.</param>
-    /// <param name="readSize">Reads a file's size, off the UI thread. Tests and fake files pass their own.</param>
-    public FilesPanelViewModel(Action<IReadOnlyList<Job>> run, Func<string, long?>? readSize = null)
+    /// <param name="readSize">Reads a file's size, off the UI thread. Tests pass their own.</param>
+    /// <param name="expandDrop">
+    /// Turns dropped paths into the files to add, off the UI thread; the app passes the File engine's rules
+    /// (F-08). Left out, dropped files are kept and folders are left out.
+    /// </param>
+    /// <param name="canDo">Whether the file engine can do an action with a kind of file yet. Left out, it can do all of them.</param>
+    /// <param name="watchCopiedFiles">
+    /// Reports the copied files and folders now and as they change, until disposed. Left out, none are offered.
+    /// </param>
+    public FilesPanelViewModel(
+        Action<IReadOnlyList<Job>> run,
+        Func<string, long?>? readSize = null,
+        Func<IReadOnlyList<string>, IReadOnlyList<string>>? expandDrop = null,
+        Func<JobKind, FileKind, bool>? canDo = null,
+        Func<Action<IReadOnlyList<string>>, IDisposable>? watchCopiedFiles = null)
     {
         ArgumentNullException.ThrowIfNull(run);
         _run = run;
         _readSize = readSize ?? FileSizes.Read;
+        _expandDrop = expandDrop ?? (paths => paths.Where(File.Exists).ToList());
+        _canDo = canDo ?? ((_, _) => true);
+        _watchCopiedFiles = watchCopiedFiles;
         Convert.Changed += (_, _) => Refresh();
         Compress.Changed += (_, _) => Refresh();
     }
@@ -72,6 +104,12 @@ public sealed partial class FilesPanelViewModel : ObservableObject
         _ => $"{(Action == JobKind.CopyText ? "Copy text from" : ActionName)} {Files.Count} {(Files.Count == 1 ? "file" : "files")}",
     };
 
+    /// <summary>Whether there are copied files to paste.</summary>
+    public bool CanPaste => CopiedFiles.Count > 0;
+
+    /// <summary>The paste link's text: "Paste 2 copied files".</summary>
+    public string PasteLabel => $"Paste {CopiedFiles.Count} copied {(CopiedFiles.Count == 1 ? "file" : "files")}";
+
     private bool CanGoBack => Step != FilesStep.Actions;
 
     private bool CanRun =>
@@ -79,9 +117,27 @@ public sealed partial class FilesPanelViewModel : ObservableObject
         && Files.Any(file => !file.IsSkipped)
         && (Action != JobKind.Compress || Compress.TargetMb is not null);
 
-    // With files already here, only offer what works for at least one of them.
-    private bool CanChooseAction(JobKind action) =>
-        Files.Count == 0 || Files.Any(file => FileActions.Supports(action, file.Kind));
+    /// <summary>Stops watching for copied files. Call when the panel closes.</summary>
+    public void Dispose() => _copiedFilesWatch?.Dispose();
+
+    // The clipboard is only looked at while the drop zone can offer what's on it.
+    partial void OnStepChanged(FilesStep value)
+    {
+        _copiedFilesWatch?.Dispose();
+        _copiedFilesWatch = value == FilesStep.DropZone ? _watchCopiedFiles?.Invoke(paths => CopiedFiles = paths) : null;
+    }
+
+    // What the action is for, and what the file engine can do so far.
+    private bool Supports(JobKind action, FileKind kind) => FileActions.Supports(action, kind) && _canDo(action, kind);
+
+    // With files already here, only offer what works for at least one of them. If nothing works for any
+    // of them, offer what Cove can do at all: the next step then says what's wrong, and a row of grey
+    // tiles wouldn't.
+    private bool CanChooseAction(JobKind action)
+    {
+        var usable = Files.Select(file => file.Kind).Where(kind => Enum.GetValues<JobKind>().Any(any => Supports(any, kind))).ToList();
+        return (usable.Count == 0 ? Enum.GetValues<FileKind>() : usable.AsEnumerable()).Any(kind => Supports(action, kind));
+    }
 
     [RelayCommand(CanExecute = nameof(CanChooseAction))]
     private void ChooseAction(JobKind action)
@@ -129,10 +185,14 @@ public sealed partial class FilesPanelViewModel : ObservableObject
         Refresh();
     }
 
-    // TODO(F-08): a dropped folder adds the files inside it. Until then folders are left out.
+    // A dropped folder becomes the files inside it, by the File engine's rules (F-08).
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task AddDroppedFilesAsync(IReadOnlyList<string> paths) =>
-        await AddFilesAsync(await Task.Run(() => paths.Where(File.Exists).ToList()));
+        await AddFilesAsync(await Task.Run(() => _expandDrop(paths)));
+
+    // Copied folders follow the same rules as dropped ones.
+    [RelayCommand(CanExecute = nameof(CanPaste))]
+    private Task PasteAsync() => AddDroppedFilesAsync(CopiedFiles);
 
     // Takes the file off the list only; the file itself is never touched.
     [RelayCommand]
@@ -178,8 +238,8 @@ public sealed partial class FilesPanelViewModel : ObservableObject
     // Works out everything that depends on the files, the action and its options.
     private void Refresh()
     {
-        Convert.Update(Files);
-        Compress.Update(Files);
+        Convert.Update(Files.Where(file => Supports(JobKind.Convert, file.Kind)).ToList());
+        Compress.Update(Files.Where(file => Supports(JobKind.Compress, file.Kind)).ToList());
         foreach (var file in Files)
         {
             var reason = WhySkipped(file);
@@ -187,7 +247,7 @@ public sealed partial class FilesPanelViewModel : ObservableObject
             file.Details = reason ?? SizeText(file);
         }
 
-        Problem = Files.Count == 0 || Files.Any(file => FileActions.Supports(Action, file.Kind)) ? null : Action switch
+        Problem = Files.Count == 0 || Files.Any(file => Supports(Action, file.Kind)) ? null : Action switch
         {
             JobKind.CopyText => "Cove can't read text from these files",
             _ => $"Cove can't {ActionName.ToLowerInvariant()} these files",
@@ -200,7 +260,7 @@ public sealed partial class FilesPanelViewModel : ObservableObject
 
     private string? WhySkipped(FileItem file)
     {
-        if (!FileActions.Supports(Action, file.Kind))
+        if (!Supports(Action, file.Kind))
         {
             return Action == JobKind.CopyText ? "Can't read text" : $"Can't {ActionName.ToLowerInvariant()}";
         }
@@ -215,7 +275,8 @@ public sealed partial class FilesPanelViewModel : ObservableObject
             : null;
     }
 
-    // "3.2 MB", or what Compress should make of it: "61.4 MB → about 9.5 MB".
+    // "3.2 MB", or what Compress should make of it: "61.4 MB → about 9.5 MB". A video that becomes a GIF
+    // also says that only its start is used: "61.4 MB · first 10 s" (Lead, 2026-12-27).
     private string SizeText(FileItem file)
     {
         if (file.Size is not { } size)
@@ -223,9 +284,13 @@ public sealed partial class FilesPanelViewModel : ObservableObject
             return string.Empty;
         }
 
-        return Action == JobKind.Compress && TargetBytes is { } target
-            ? $"{FileSizes.Format(size)} → about {FileSizes.Format(target * ExpectedShareOfTarget)}"
-            : FileSizes.Format(size);
+        if (Action == JobKind.Compress && TargetBytes is { } target)
+        {
+            return $"{FileSizes.Format(size)} → about {FileSizes.Format(target * ExpectedShareOfTarget)}";
+        }
+
+        var becomesGif = Action == JobKind.Convert && file.Kind == FileKind.Video && Convert.FormatFor(file.Kind)?.Format == "gif";
+        return becomesGif ? $"{FileSizes.Format(size)} · first {GifSeconds} s" : FileSizes.Format(size);
     }
 
     private double? TargetBytes => Compress.TargetMb * FileSizes.BytesPerMegabyte;

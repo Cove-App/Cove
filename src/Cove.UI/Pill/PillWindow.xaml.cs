@@ -55,6 +55,7 @@ public sealed partial class PillWindow : Window, IPillView
     private static readonly Duration ShrinkDuration = TimeSpan.FromMilliseconds(167);
 
     private readonly Style _alertSurfaceStyle;
+    private readonly Style _progressSurfaceStyle;
     private readonly Style _panelSurfaceStyle;
     private readonly Style _alertTextStyle;
     private readonly Style _iconStyle;
@@ -68,6 +69,11 @@ public sealed partial class PillWindow : Window, IPillView
     private nint _handle;
     private PillState _shownState = PillState.Hidden;
 
+    // Where the mouse was first seen on the alert that's showing. WPF also reports a "move" when the pill
+    // changes under a mouse that's lying still, so the mouse counts once it's somewhere else.
+    private Point? _mouseSeenAt;
+    private bool _isAlertHovered;
+
     // Counts state changes, so a slide-out that ends after the pill was shown again doesn't hide it.
     private int _transition;
 
@@ -75,6 +81,7 @@ public sealed partial class PillWindow : Window, IPillView
     {
         InitializeComponent();
         _alertSurfaceStyle = (Style)FindResource("PillAlertSurfaceStyle");
+        _progressSurfaceStyle = (Style)FindResource("PillProgressSurfaceStyle");
         _panelSurfaceStyle = (Style)FindResource("PillPanelSurfaceStyle");
         _alertTextStyle = (Style)FindResource("PillAlertTextStyle");
         _iconStyle = (Style)FindResource("PillIconStyle");
@@ -94,6 +101,10 @@ public sealed partial class PillWindow : Window, IPillView
 
         CommandBindings.Add(new CommandBinding(
             PanelCommands.Close, (_, _) => CloseRequested?.Invoke(this, EventArgs.Empty)));
+
+        // Preview, so a move over the alert's button counts whatever the button does with it.
+        Surface.PreviewMouseMove += OnSurfaceMouseMove;
+        Surface.MouseLeave += OnSurfaceMouseLeave;
 
         UpdateShadow(ApplicationThemeManager.GetAppTheme());
         ApplicationThemeManager.Changed += OnThemeChanged;
@@ -116,6 +127,9 @@ public sealed partial class PillWindow : Window, IPillView
     public event EventHandler<CoveAction>? AlertActionClicked;
 
     /// <inheritdoc />
+    public event EventHandler<bool>? AlertHoverChanged;
+
+    /// <inheritdoc />
     public event EventHandler? ClickedWhileUnfocused;
 
     /// <inheritdoc />
@@ -128,6 +142,13 @@ public sealed partial class PillWindow : Window, IPillView
     public void ShowAlert(CoveEvent alert)
     {
         ShowState(PillState.Alert, BuildAlert(alert), _alertSurfaceStyle);
+        AutomationProperties.SetName(this, "Cove");
+    }
+
+    /// <inheritdoc />
+    public void ShowProgress(PillProgress progress)
+    {
+        ShowState(PillState.Progress, new ProgressPillView { DataContext = progress }, _progressSurfaceStyle);
         AutomationProperties.SetName(this, "Cove");
     }
 
@@ -169,6 +190,7 @@ public sealed partial class PillWindow : Window, IPillView
         }
 
         _shownState = PillState.Hidden;
+        ForgetMouse();
         var transition = ++_transition;
         SetActivatable(false);
 
@@ -306,6 +328,7 @@ public sealed partial class PillWindow : Window, IPillView
         Surface.Child = content;
         Surface.Style = surfaceStyle;
         _shownState = state;
+        ForgetMouse();
         _transition++;
 
         // Focus belongs to the state (CLAUDE.md 9.5): only a state that takes it may be activated.
@@ -327,6 +350,40 @@ public sealed partial class PillWindow : Window, IPillView
         if (state.TakesFocus())
         {
             TakeFocus(content);
+        }
+    }
+
+    // Each alert starts without the mouse on it (IPillView.AlertHoverChanged).
+    private void ForgetMouse()
+    {
+        _mouseSeenAt = null;
+        _isAlertHovered = false;
+    }
+
+    private void OnSurfaceMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_shownState != PillState.Alert || _isAlertHovered)
+        {
+            return;
+        }
+
+        // In the window's coordinates: the window never moves, so only the mouse can change these.
+        var position = e.GetPosition(this);
+        _mouseSeenAt ??= position;
+        if (position != _mouseSeenAt)
+        {
+            _isAlertHovered = true;
+            AlertHoverChanged?.Invoke(this, true);
+        }
+    }
+
+    private void OnSurfaceMouseLeave(object sender, MouseEventArgs e)
+    {
+        var wasHovered = _isAlertHovered;
+        ForgetMouse();
+        if (wasHovered)
+        {
+            AlertHoverChanged?.Invoke(this, false);
         }
     }
 

@@ -2,7 +2,6 @@ using Cove.Core.Contracts;
 using Cove.Files;
 using Cove.Files.Sources;
 using Cove.Tests.Files.Jobs;
-using Cove.Tests.TestSupport;
 
 namespace Cove.Tests.Files;
 
@@ -13,7 +12,6 @@ public sealed class FilesModuleTests : IAsyncLifetime
     private const string ScreenshotsFolder = @"C:\Users\Test\Pictures\Screenshots";
 
     private readonly RecordingEventBus _bus = new();
-    private readonly ManualTimeProvider _time = new();
     private readonly FakeFolder _downloads = new();
     private readonly FakeFolder _screenshots = new();
     private bool _screenshotsFolderExists = true;
@@ -22,21 +20,17 @@ public sealed class FilesModuleTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        _module = new FilesModule(_bus, FindFolders, Watch, _time);
+        _module = new FilesModule(_bus, FindFolders, Watch);
         await _module.EnableAsync(CancellationToken.None);
     }
 
     public Task DisposeAsync() => _module.DisableAsync();
 
     [Fact]
-    public void OneDownload_PublishesFileArrived_WithItsAlert_AfterAQuietGap()
+    public void Download_PublishesFileArrived_WithItsAlert_StraightAway()
     {
         _downloads.Arrive(@"C:\Users\Test\Downloads\IMG_2041.heic");
 
-        _time.Advance(FilesModule.BurstGap - TimeSpan.FromMilliseconds(1));
-        Assert.Empty(_bus.Events);
-
-        _time.Advance(TimeSpan.FromMilliseconds(1));
         var arrived = Assert.Single(_bus.Events);
         Assert.Equal(CoveEventTypes.FileArrived, arrived.Type);
         Assert.Equal(FilesModule.ModuleId, arrived.Source);
@@ -45,45 +39,14 @@ public sealed class FilesModuleTests : IAsyncLifetime
         Assert.Equal(new FileArrival(@"C:\Users\Test\Downloads\IMG_2041.heic", FileArrivalKind.Download), arrived.Data);
     }
 
+    // The alert queue merges them into "2 files downloaded" (C-11, AlertQueueTests).
     [Fact]
-    public void DownloadsArrivingTogether_GetOneEventEach_ButShareOneAlert()
+    public void DownloadsArrivingTogether_EachGetTheirOwnEventAndAlert()
     {
         _downloads.Arrive(@"C:\Users\Test\Downloads\photo1.jpg");
-        _time.Advance(TimeSpan.FromMilliseconds(500));
         _downloads.Arrive(@"C:\Users\Test\Downloads\photo2.jpg");
-        _time.Advance(TimeSpan.FromMilliseconds(500));
-        _downloads.Arrive(@"C:\Users\Test\Downloads\photo3.jpg");
 
-        _time.Advance(FilesModule.BurstGap);
-
-        Assert.Equal(3, _bus.Events.Count);
-        Assert.Equal(new string?[] { null, null, "3 files downloaded" }, _bus.Events.Select(e => e.Message));
-        Assert.All(_bus.Events, e => Assert.Equal(CoveEventTypes.FileArrived, e.Type));
-    }
-
-    [Fact]
-    public void DownloadsFarApart_EachGetTheirOwnAlert()
-    {
-        _downloads.Arrive(@"C:\Users\Test\Downloads\first.zip");
-        _time.Advance(TimeSpan.FromSeconds(3));
-        _downloads.Arrive(@"C:\Users\Test\Downloads\second.zip");
-        _time.Advance(TimeSpan.FromSeconds(3));
-
-        Assert.Equal(new[] { "first.zip downloaded", "second.zip downloaded" }, _bus.Events.Select(e => e.Message));
-    }
-
-    [Fact]
-    public void BurstThatKeepsGoing_StillAlertsTenSecondsAfterItsFirstDownload()
-    {
-        for (var second = 0; second < 15; second++)
-        {
-            _downloads.Arrive($@"C:\Users\Test\Downloads\file{second}.txt");
-            _time.Advance(TimeSpan.FromSeconds(1));
-        }
-
-        // Files arrived at 0 s, 1 s, … 9 s; the 10 s limit ends the burst before the 11th.
-        var firstAlert = _bus.Events.First(e => e.Message is not null);
-        Assert.Equal("10 files downloaded", firstAlert.Message);
+        Assert.Equal(new[] { "photo1.jpg downloaded", "photo2.jpg downloaded" }, _bus.Events.Select(e => e.Message));
     }
 
     [Fact]
@@ -105,18 +68,16 @@ public sealed class FilesModuleTests : IAsyncLifetime
         await _module.EnableAsync(CancellationToken.None);
 
         _downloads.Arrive(@"C:\Users\Test\Downloads\IMG_2041.heic");
-        _time.Advance(FilesModule.BurstGap);
 
         Assert.Single(_bus.Events);
     }
 
     [Fact]
-    public async Task TurningOff_StopsWatching_AndDropsABurstStillGathering()
+    public async Task TurningOff_StopsWatching()
     {
-        _downloads.Arrive(@"C:\Users\Test\Downloads\IMG_2041.heic");
-
         await _module.DisableAsync();
-        _time.Advance(FilesModule.BurstGap);
+
+        _downloads.Arrive(@"C:\Users\Test\Downloads\IMG_2041.heic");
 
         Assert.Empty(_bus.Events);
         Assert.True(_downloads.Disposed);

@@ -32,6 +32,12 @@ public interface IPillView
     /// <summary>The user clicked the button on the alert that's showing.</summary>
     event EventHandler<CoveAction>? AlertActionClicked;
 
+    /// <summary>
+    /// The mouse moved onto the alert that's showing (true) or left it (false). A mouse that was already
+    /// there when the alert appeared counts only once it moves.
+    /// </summary>
+    event EventHandler<bool>? AlertHoverChanged;
+
     /// <summary>Whether the pill has keyboard focus right now.</summary>
     bool HasFocus { get; }
 
@@ -43,6 +49,12 @@ public interface IPillView
     /// (the design allows one, SPEC.md §7).
     /// </summary>
     void ShowAlert(CoveEvent alert);
+
+    /// <summary>
+    /// Shows how far running work is, without taking focus. The pill follows
+    /// <paramref name="progress"/> as it changes.
+    /// </summary>
+    void ShowProgress(PillProgress progress);
 
     /// <summary>
     /// Shows a panel's view and gives it keyboard focus. <paramref name="title"/> is the name

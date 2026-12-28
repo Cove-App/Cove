@@ -59,7 +59,7 @@ internal static class Program
         try
         {
             // Add a new runner here when its card lands (e.g. F-12 compress images).
-            IJobRunner[] runners = [new ConvertJobRunner([new ImageConverter()])];
+            IJobRunner[] runners = [new ConvertJobRunner([new ImageConverter(), new MediaConverter()])];
             if (!runners.Any(r => r.Kind == command.Kind))
             {
                 Console.Error.WriteLine($"'{command.Name}' isn't available yet. It comes with card {ComingIn[command.Kind]}.");
@@ -99,11 +99,13 @@ internal static class Program
           cove-cli text <file>...                            (coming with F-14)
 
         Options:
-          --to <format>         png, jpg, webp, ico or pdf
+          --to <format>         images: png, jpg, webp, ico or pdf
+                                video: mp4, webm, gif or mp3    audio: mp3, wav, m4a or flac
           --quality <n>         1 (smallest) to 100 (best), for jpg and webp. Default 85
           --max-width <n>       shrink to at most this many pixels wide
           --max-height <n>      shrink to at most this many pixels tall
-          --option key=value    pass any job option directly
+          --option key=value    pass any job option directly, e.g. for a GIF:
+                                --option start=12.5 --option end=17.5 --option fps=15 (and --max-width)
           -v, --verbose         show debug logs and full error details
 
         Output goes next to each original with a new name; originals are never changed.
@@ -111,8 +113,11 @@ internal static class Program
 
         Exit codes: 0 done, 1 failed, 2 wrong arguments, 130 cancelled.
 
-        Example:
+        Video and audio need ffmpeg: run tools/get-ffmpeg.ps1 once.
+
+        Examples:
           cove-cli convert C:\Temp\photo.heic --to jpg --quality 70
+          cove-cli convert C:\Temp\clip.mov --to gif --option start=2 --option end=7
 
         Tip: copy tests/samples somewhere else first; output lands next to the input.
         """);
