@@ -1,0 +1,69 @@
+<!--
+  The Mixer tab (card S-10), built from the UI kit like the sample in Kit/Gallery. Logic is in
+  MixerViewModel; the code-behind only handles the M key and the sliders' dragging.
+-->
+<UserControl x:Class="Cove.SystemModules.Audio.MixerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:kit="clr-namespace:Cove.UI.Kit;assembly=Cove.UI"
+             Focusable="False">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+
+    <DataTemplate x:Key="Row">
+      <kit:ListRow MinHeight="{StaticResource ListRowHeightMedium}" ContentFills="True" Title="{Binding Name}">
+        <kit:ListRow.Icon>
+          <kit:RoundedImage Style="{StaticResource AppIconStyle}" Source="{Binding Icon}" />
+        </kit:ListRow.Icon>
+        <DockPanel>
+          <!-- Not a tab stop, so Tab goes from slider to slider; M mutes (SPEC.md, Mixer keys). -->
+          <kit:IconButton DockPanel.Dock="Right"
+                          Glyph="{Binding MuteGlyph}"
+                          Label="{Binding MuteLabel}"
+                          Command="{Binding ToggleMuteCommand}"
+                          IsTabStop="False">
+            <kit:IconButton.Style>
+              <Style TargetType="kit:IconButton" BasedOn="{StaticResource {x:Type kit:IconButton}}">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </kit:IconButton.Style>
+          </kit:IconButton>
+          <Slider Maximum="100"
+                  Value="{Binding Volume}"
+                  SmallChange="2"
+                  LargeChange="10"
+                  IsMoveToPointEnabled="True"
+                  Thumb.DragStarted="OnDragStarted"
+                  Thumb.DragCompleted="OnDragCompleted"
+                  AutomationProperties.Name="{Binding SliderName}">
+            <Slider.Style>
+              <Style TargetType="Slider" BasedOn="{StaticResource {x:Type Slider}}">
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding IsMuted}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Slider.Style>
+          </Slider>
+        </DockPanel>
+      </kit:ListRow>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <StackPanel>
+    <ContentControl Content="{Binding Master}"
+                    ContentTemplate="{StaticResource Row}"
+                    IsEnabled="{Binding HasDevice}"
+                    Focusable="False" />
+    <Border Style="{StaticResource DividerStyle}" />
+    <ItemsControl ItemsSource="{Binding Apps}" ItemTemplate="{StaticResource Row}" Focusable="False" />
+    <TextBlock Style="{StaticResource SecondaryTextStyle}"
+               Text="{Binding Message}"
+               Visibility="{Binding HasMessage, Converter={StaticResource VisibleWhenTrue}}" />
+  </StackPanel>
+</UserControl>

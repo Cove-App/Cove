@@ -2,6 +2,10 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-30 — A Mixer row stays until its app releases its audio, like Windows' Volume Mixer, not just while it makes sound as card S-10 says — David (System modules)
+- 2026-12-30 — Ctrl+Alt+M always opens the Now Playing tab, not the tab used last — David (System modules)
+- 2026-12-30 — Up and Down on Now Playing change the playing app's volume, as the spec says — David (System modules)
+- 2026-12-30 — The Mixer is part of the media module's one switch, now called Media and Mixer — David (System modules)
 - 2026-12-28 — Peek is dropped and C-13 closes with no new code: jobs use the progress pill, and songs, the mic and timers use alerts and their own panels — Qadeer (Lead)
 - 2026-11-27 — C-13's done-when becomes "progress pill until the job finishes, then a done/failed pill" — Qadeer (Lead)
 - 2026-11-27 — The pill window's transparent area is click-through; the pill, its buttons, the Menu, panels, the hint line and the progress pill stay clickable — Qadeer (Lead)
