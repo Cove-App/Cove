@@ -1,0 +1,49 @@
+<!--
+  The Media and Mixer panel: two tabs, Now Playing and Mixer, as in the UI kit's sample. The
+  code-behind only handles the Now Playing tab's keys.
+-->
+<UserControl x:Class="Cove.SystemModules.Media.MediaView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:kit="clr-namespace:Cove.UI.Kit;assembly=Cove.UI"
+             xmlns:media="clr-namespace:Cove.SystemModules.Media"
+             xmlns:audio="clr-namespace:Cove.SystemModules.Audio"
+             Focusable="False">
+  <kit:PanelFrame>
+    <kit:PanelFrame.Header>
+      <ListBox Style="{StaticResource PanelTabsStyle}" SelectedIndex="{Binding SelectedTab}" AutomationProperties.Name="Media">
+        <ListBoxItem Content="Now Playing" />
+        <ListBoxItem Content="Mixer" />
+      </ListBox>
+    </kit:PanelFrame.Header>
+
+    <Grid>
+      <Grid>
+        <Grid.Style>
+          <Style TargetType="Grid">
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding SelectedTab}" Value="1">
+                <Setter Property="Visibility" Value="Collapsed" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </Grid.Style>
+        <media:NowPlayingView DataContext="{Binding NowPlaying}" />
+      </Grid>
+
+      <Grid>
+        <Grid.Style>
+          <Style TargetType="Grid">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+              <DataTrigger Binding="{Binding SelectedTab}" Value="1">
+                <Setter Property="Visibility" Value="Visible" />
+              </DataTrigger>
+            </Style.Triggers>
+          </Style>
+        </Grid.Style>
+        <audio:MixerView DataContext="{Binding Mixer}" />
+      </Grid>
+    </Grid>
+  </kit:PanelFrame>
+</UserControl>

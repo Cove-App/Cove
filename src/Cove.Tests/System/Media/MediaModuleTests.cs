@@ -1,6 +1,7 @@
 using Cove.Core.Contracts;
 using Cove.SystemModules.Media;
 using Cove.Tests.Files.Jobs;
+using Cove.Tests.SystemModules.Audio;
 
 namespace Cove.Tests.SystemModules.Media;
 
@@ -10,12 +11,29 @@ public sealed class MediaModuleTests
     private readonly FakeMediaSessionSource _source = new();
 
     [Fact]
-    public void HasTheFourCommandsFromTheCard()
+    public void HasTheCommandsFromTheCards()
     {
         var module = new MediaModule(_bus, () => _source);
 
         Assert.Equal("media", module.Id);
-        Assert.Equal<string>(["play", "pause", "next", "previous"], module.Commands.Select(c => c.Name));
+        Assert.Equal<string>(["play", "pause", "next", "previous", "vol"], module.Commands.Select(c => c.Name));
+    }
+
+    [Fact]
+    public async Task TheVolumeCommand_UsesTheMixer_OnlyWhileTheModuleIsOn()
+    {
+        var mixer = new FakeAudioMixer();
+        var module = new MediaModule(_bus, () => _source, () => mixer);
+        await module.EnableAsync(CancellationToken.None);
+
+        var result = await Command(module, "vol").RunAsync("40", CancellationToken.None);
+        await module.DisableAsync();
+        var afterwards = await Command(module, "vol").RunAsync("60", CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.False(afterwards.Succeeded);
+        Assert.Equal<string>(["master 40"], mixer.Changes);
+        Assert.True(mixer.Disposed);
     }
 
     [Fact]
