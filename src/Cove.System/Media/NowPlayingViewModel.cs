@@ -1,7 +1,5 @@
 using System.Collections.ObjectModel;
-using System.IO;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Cove.UI.Kit;
@@ -110,6 +108,9 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
 
     public string PlayPauseLabel => IsPlaying ? "Pause" : "Play";
 
+    /// <summary>The id of the player being shown, or null if there is none.</summary>
+    public string? SourceAppId { get; private set; }
+
     /// <summary>True while the user drags the seek bar, so the clock doesn't move it away.</summary>
     public bool IsDragging { get; private set; }
 
@@ -141,7 +142,8 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
             // The title can be blank for a moment while a player switches tracks.
             Title = string.IsNullOrWhiteSpace(snapshot?.Song.Title) ? NothingPlaying : snapshot.Song.Title;
             Artist = snapshot?.Song.Artist ?? string.Empty;
-            Cover = ToImage(snapshot?.Song.AlbumArt);
+            Cover = ImageBytes.ToImage(snapshot?.Song.AlbumArt);
+            SourceAppId = snapshot?.Song.SourceAppId;
 
             var app = snapshot is null ? null : await _apps.ReadAsync(snapshot.Song.SourceAppId);
             if (_disposed || version != _version)
@@ -150,7 +152,7 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
             }
 
             AppName = app?.Name ?? string.Empty;
-            AppIcon = ToImage(app?.Icon);
+            AppIcon = ImageBytes.ToImage(app?.Icon);
             ReadTimeline();
         }
         catch (Exception ex)
@@ -310,30 +312,4 @@ public sealed partial class NowPlayingViewModel : ObservableObject, IDisposable
 
     private static string Format(TimeSpan time) =>
         time.ToString(time >= TimeSpan.FromHours(1) ? @"h\:mm\:ss" : @"m\:ss");
-
-    // Null for no picture, or one that can't be decoded, which shows the placeholder.
-    private static ImageSource? ToImage(byte[]? bytes)
-    {
-        if (bytes is null || bytes.Length == 0)
-        {
-            return null;
-        }
-
-        try
-        {
-            var image = new BitmapImage();
-            using var stream = new MemoryStream(bytes);
-            image.BeginInit();
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.StreamSource = stream;
-            image.EndInit();
-            image.Freeze();
-            return image;
-        }
-        catch (Exception ex)
-        {
-            Log.Debug(ex, "Couldn't decode a picture");
-            return null;
-        }
-    }
 }

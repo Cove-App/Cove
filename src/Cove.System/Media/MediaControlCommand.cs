@@ -60,7 +60,7 @@ public sealed class MediaControlCommand : ICoveCommand
         IMediaSessionSource? source = _getSource();
         if (source is null)
         {
-            return CommandResult.Fail("Now Playing is turned off");
+            return CommandResult.Fail("Media and Mixer is turned off");
         }
 
         bool accepted = await _control(source);
