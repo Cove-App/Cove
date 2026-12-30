@@ -17,6 +17,9 @@ internal sealed class FakeAudioMixer : IAudioMixer
     /// <summary>The changes asked for, in order, e.g. "master 40" or "spotify mute True".</summary>
     public IReadOnlyList<string> Changes => _changes;
 
+    /// <summary>What SetDefaultDevice answers: false pretends Windows refused.</summary>
+    public bool SwitchSucceeds { get; set; } = true;
+
     public bool Disposed { get; private set; }
 
     /// <summary>How many are listening to Changed (to check Dispose unsubscribes).</summary>
@@ -45,6 +48,12 @@ internal sealed class FakeAudioMixer : IAudioMixer
     public void SetAppVolume(string appId, int percent) => _changes.Add($"{appId} {percent}");
 
     public void SetAppMute(string appId, bool muted) => _changes.Add($"{appId} mute {muted}");
+
+    public bool SetDefaultDevice(string deviceId)
+    {
+        _changes.Add($"default {deviceId}");
+        return SwitchSucceeds;
+    }
 
     public void Dispose() => Disposed = true;
 }

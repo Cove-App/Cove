@@ -9,4 +9,10 @@ public sealed record AudioMixerState(bool HasDevice, int Volume, bool IsMuted, I
 {
     /// <summary>There's no output device.</summary>
     public static AudioMixerState NoDevice { get; } = new(false, 0, false, []);
+
+    /// <summary>The outputs that can be picked.</summary>
+    public IReadOnlyList<AudioDevice> Outputs { get; init; } = [];
+
+    /// <summary>The microphones that can be picked.</summary>
+    public IReadOnlyList<AudioDevice> Microphones { get; init; } = [];
 }

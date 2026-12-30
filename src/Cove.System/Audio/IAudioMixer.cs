@@ -27,4 +27,9 @@ public interface IAudioMixer : IDisposable
     /// <param name="appId">An <see cref="AudioApp.Id"/> from the last read.</param>
     /// <param name="muted">True to mute it.</param>
     void SetAppMute(string appId, bool muted);
+
+    /// <summary>Makes an output or a microphone Windows' default, for calls too.</summary>
+    /// <param name="deviceId">An <see cref="AudioDevice.Id"/> from the last read.</param>
+    /// <returns>False if Windows refused.</returns>
+    bool SetDefaultDevice(string deviceId);
 }

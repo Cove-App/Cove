@@ -2,6 +2,9 @@
 
 One line per team decision, newest first: `date — decision — who decided`.
 
+- 2026-12-30 — Cove switches the default device with Windows' undocumented IPolicyConfig interface, as EarTrumpet does, keeping a Sound settings button as the backup — David (System modules)
+- 2026-12-30 — Picking a device in the Mixer also moves calls to it (all three of Windows' roles) — David (System modules)
+- 2026-12-30 — The Sound settings button always shows under the Mixer's device pickers — David (System modules)
 - 2026-12-30 — A Mixer row stays until its app releases its audio, like Windows' Volume Mixer, not just while it makes sound as card S-10 says — David (System modules)
 - 2026-12-30 — Ctrl+Alt+M always opens the Now Playing tab, not the tab used last — David (System modules)
 - 2026-12-30 — Up and Down on Now Playing change the playing app's volume, as the spec says — David (System modules)

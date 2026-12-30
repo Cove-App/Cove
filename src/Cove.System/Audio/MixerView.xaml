@@ -1,6 +1,6 @@
 <!--
-  The Mixer tab (card S-10), built from the UI kit like the sample in Kit/Gallery. Logic is in
-  MixerViewModel; the code-behind only handles the M key and the sliders' dragging.
+  The Mixer tab (cards S-10 and S-11), built from the UI kit like the sample in Kit/Gallery. Logic is
+  in MixerViewModel; the code-behind only handles the M and Esc keys, the sliders' dragging and focus.
 -->
 <UserControl x:Class="Cove.SystemModules.Audio.MixerView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -53,6 +53,35 @@
         </DockPanel>
       </kit:ListRow>
     </DataTemplate>
+
+    <!-- The output or microphone in use, with its list of devices folded under it. -->
+    <DataTemplate x:Key="Picker">
+      <StackPanel>
+        <kit:ListRow Glyph="{Binding Glyph}" Title="{Binding CurrentName}">
+          <kit:IconButton Style="{StaticResource IconButtonSmallStyle}"
+                          Glyph="{x:Static kit:Glyphs.ChevronDown}"
+                          Label="{Binding ButtonLabel}"
+                          Command="{Binding ToggleCommand}" />
+        </kit:ListRow>
+        <ItemsControl ItemsSource="{Binding Devices}"
+                      Focusable="False"
+                      Visibility="{Binding IsOpen, Converter={StaticResource VisibleWhenTrue}}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Style="{StaticResource LinkButtonStyle}"
+                      HorizontalAlignment="Left"
+                      Command="{Binding DataContext.ChooseCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                      CommandParameter="{Binding}"
+                      Click="OnDeviceClick"
+                      AutomationProperties.Name="{Binding SpokenName}">
+                <!-- A TextBlock, so an underscore in a device's name isn't read as a shortcut key. -->
+                <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
   </UserControl.Resources>
 
   <StackPanel>
@@ -65,5 +94,17 @@
     <TextBlock Style="{StaticResource SecondaryTextStyle}"
                Text="{Binding Message}"
                Visibility="{Binding HasMessage, Converter={StaticResource VisibleWhenTrue}}" />
+
+    <Border Style="{StaticResource DividerStyle}" />
+    <ContentControl Content="{Binding Output}" ContentTemplate="{StaticResource Picker}" Focusable="False" />
+    <ContentControl Content="{Binding Microphone}" ContentTemplate="{StaticResource Picker}" Focusable="False" />
+    <TextBlock Style="{StaticResource SecondaryTextStyle}"
+               Text="{Binding SwitchError}"
+               TextWrapping="Wrap"
+               Visibility="{Binding HasSwitchError, Converter={StaticResource VisibleWhenTrue}}" />
+    <Button Style="{StaticResource LinkButtonStyle}"
+            HorizontalAlignment="Left"
+            Content="Sound settings"
+            Command="{Binding OpenSoundSettingsCommand}" />
   </StackPanel>
 </UserControl>

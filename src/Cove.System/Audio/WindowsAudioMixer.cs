@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Runtime.InteropServices;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
 using Serilog;
@@ -10,12 +11,13 @@ namespace Cove.SystemModules.Audio;
 
 /// <summary>
 /// The real <see cref="IAudioMixer"/>: the volumes Windows' Volume Mixer shows for the default output,
-/// through NAudio.
+/// and the devices to choose from, through NAudio.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Windows API: Core Audio. Each app playing through a device has one or more audio sessions, each with
-/// its own volume and mute (<c>IAudioSessionManager2</c> and <c>ISimpleAudioVolume</c>).
+/// its own volume and mute (<c>IAudioSessionManager2</c> and <c>ISimpleAudioVolume</c>). Changing the
+/// default device uses an undocumented interface (see PolicyConfig.cs).
 /// </para>
 /// <para>
 /// Nothing is opened until the first use. Reads run on the thread pool, because Windows only reports new
@@ -57,6 +59,30 @@ public sealed class WindowsAudioMixer : IAudioMixer
     /// <inheritdoc />
     public void SetAppMute(string appId, bool muted) =>
         OnSessions(appId, control => control.SimpleAudioVolume.Mute = muted);
+
+    /// <inheritdoc />
+    public bool SetDefaultDevice(string deviceId)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(deviceId);
+        try
+        {
+            var policy = (IPolicyConfig)(object)new PolicyConfigClient();
+
+            // Windows keeps a default for each role; all three, so calls move too (card S-11).
+            foreach (var role in new[] { Role.Console, Role.Multimedia, Role.Communications })
+            {
+                Marshal.ThrowExceptionForHR(policy.SetDefaultEndpoint(deviceId, role));
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            // Undocumented, so any kind of failure is possible after a Windows update.
+            Log.Warning(ex, "Windows didn't change the default device");
+            return false;
+        }
+    }
 
     /// <summary>Lets go of the device and stops listening to Windows.</summary>
     public void Dispose()
@@ -187,7 +213,8 @@ public sealed class WindowsAudioMixer : IAudioMixer
         {
             if (!TryOpen(out var device))
             {
-                return AudioMixerState.NoDevice;
+                // There can still be a microphone to choose.
+                return AudioMixerState.NoDevice with { Microphones = Devices(DataFlow.Capture) };
             }
 
             UpdateSessions(device);
@@ -199,8 +226,42 @@ public sealed class WindowsAudioMixer : IAudioMixer
                 .ThenBy(app => app.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
             var master = device.AudioEndpointVolume;
-            return new AudioMixerState(true, ToPercent(master.MasterVolumeLevelScalar), master.Mute, apps);
+            return new AudioMixerState(true, ToPercent(master.MasterVolumeLevelScalar), master.Mute, apps)
+            {
+                Outputs = Devices(DataFlow.Render),
+                Microphones = Devices(DataFlow.Capture),
+            };
         }
+    }
+
+    // Every device of one kind that can be used now, with Windows' choice marked. Under _lock.
+    private List<AudioDevice> Devices(DataFlow flow)
+    {
+        var devices = new List<AudioDevice>();
+        if (_enumerator is null)
+        {
+            return devices;
+        }
+
+        string? defaultId = null;
+        if (_enumerator.TryGetDefaultAudioEndpoint(flow, Role.Multimedia, out var current))
+        {
+            using (current)
+            {
+                defaultId = current.ID;
+            }
+        }
+
+        using var all = _enumerator.EnumerateAudioEndPoints(flow, DeviceState.Active);
+        foreach (MMDevice found in all)
+        {
+            using (found)
+            {
+                devices.Add(new AudioDevice(found.ID, found.FriendlyName, found.ID == defaultId));
+            }
+        }
+
+        return devices.OrderBy(entry => entry.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     // Opens the default output, again if Windows has picked another. Call only while holding _lock.
@@ -222,9 +283,15 @@ public sealed class WindowsAudioMixer : IAudioMixer
                 if (e.Flow == DataFlow.Render)
                 {
                     _deviceChanged = true;
-                    RaiseChanged();
                 }
+
+                RaiseChanged();
             };
+
+            // Headphones or a microphone plugged in or out changes what can be picked.
+            _notifications.DeviceAdded += (_, _) => RaiseChanged();
+            _notifications.DeviceRemoved += (_, _) => RaiseChanged();
+            _notifications.DeviceStateChanged += (_, _) => RaiseChanged();
         }
 
         if (_deviceChanged)

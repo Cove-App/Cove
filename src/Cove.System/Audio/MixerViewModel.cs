@@ -1,12 +1,18 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Cove.SystemModules.Media;
+using Cove.UI.Kit;
 using Serilog;
 
 namespace Cove.SystemModules.Audio;
 
-/// <summary>The Mixer tab's logic (card S-10): the master volume and a row per app.</summary>
+/// <summary>
+/// The Mixer tab's logic: the master volume and a row per app (card S-10), and the output and
+/// microphone to use (card S-11).
+/// </summary>
 /// <remarks>
 /// Create and use it on the UI thread. The mixer raises its event on background threads; it is posted
 /// back through the given context. Dispose it when the panel closes.
@@ -32,10 +38,20 @@ public sealed partial class MixerViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     private string? _message;
 
+    // Shown when Windows refused to change the device; null otherwise.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSwitchError))]
+    private string? _switchError;
+
     /// <param name="mixer">The mixer, or null while the module is off.</param>
     /// <param name="icons">Looks up each app's icon.</param>
     /// <param name="ui">The UI thread's context.</param>
-    public MixerViewModel(IAudioMixer? mixer, IAppIconReader icons, SynchronizationContext ui)
+    /// <param name="openSoundSettings">Opens Windows' Sound settings. Left out, it really does; tests pass their own.</param>
+    public MixerViewModel(
+        IAudioMixer? mixer,
+        IAppIconReader icons,
+        SynchronizationContext ui,
+        Action? openSoundSettings = null)
     {
         ArgumentNullException.ThrowIfNull(icons);
         ArgumentNullException.ThrowIfNull(ui);
@@ -47,6 +63,9 @@ public sealed partial class MixerViewModel : ObservableObject, IDisposable
             "Master volume",
             (_, percent) => Change(audio => audio.SetMasterVolume(percent)),
             (_, muted) => Change(audio => audio.SetMasterMute(muted)));
+        Output = new DevicePicker(Glyphs.Headphone, "Choose the output", Toggle, Choose);
+        Microphone = new DevicePicker(Glyphs.Microphone, "Choose the microphone", Toggle, Choose);
+        OpenSoundSettingsCommand = new RelayCommand(openSoundSettings ?? OpenSoundSettings);
 
         if (_mixer is not null)
         {
@@ -58,7 +77,18 @@ public sealed partial class MixerViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<MixerRow> Apps { get; } = new();
 
+    /// <summary>Which output to use.</summary>
+    public DevicePicker Output { get; }
+
+    /// <summary>Which microphone to use.</summary>
+    public DevicePicker Microphone { get; }
+
+    /// <summary>The fallback button: Windows' own Sound settings.</summary>
+    public IRelayCommand OpenSoundSettingsCommand { get; }
+
     public bool HasMessage => Message is not null;
+
+    public bool HasSwitchError => SwitchError is not null;
 
     /// <summary>Reads everything again from the mixer.</summary>
     public async Task RefreshAsync()
@@ -96,6 +126,16 @@ public sealed partial class MixerViewModel : ObservableObject, IDisposable
         {
             found.Volume = Math.Clamp(found.Volume + change, 0, 100);
         }
+    }
+
+    /// <summary>Folds both device lists away.</summary>
+    /// <returns>True if one was open.</returns>
+    public bool CloseDevicePickers()
+    {
+        var wasOpen = Output.IsOpen || Microphone.IsOpen;
+        Output.IsOpen = false;
+        Microphone.IsOpen = false;
+        return wasOpen;
     }
 
     public void Dispose()
@@ -143,6 +183,51 @@ public sealed partial class MixerViewModel : ObservableObject, IDisposable
         Message = !state.HasDevice ? "There's no sound output"
             : state.Apps.Count == 0 ? "No apps are using sound"
             : null;
+
+        Output.Show(state.Outputs);
+        Microphone.Show(state.Microphones);
+    }
+
+    // Opens one list at a time, or closes it.
+    private void Toggle(DevicePicker picker)
+    {
+        var open = !picker.IsOpen;
+        CloseDevicePickers();
+        picker.IsOpen = open;
+    }
+
+    private void Choose(DevicePicker picker, AudioDevice device)
+    {
+        picker.IsOpen = false;
+        if (_mixer is null || _disposed || device.IsDefault)
+        {
+            return;
+        }
+
+        var switched = false;
+        try
+        {
+            switched = _mixer.SetDefaultDevice(device.Id);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Couldn't change the default device");
+        }
+
+        SwitchError = switched ? null : "Windows didn't switch. Try Sound settings.";
+        _ = RefreshAsync();
+    }
+
+    private static void OpenSoundSettings()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("ms-settings:sound") { UseShellExecute = true })?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Couldn't open Sound settings");
+        }
     }
 
     private async Task ShowIconsAsync(IReadOnlyList<AudioApp> apps)
